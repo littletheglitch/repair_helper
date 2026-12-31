@@ -1,27 +1,41 @@
 @echo off
-REM Launch ElectronicsDiagnostic on Windows.
-REM
-REM - If the bundled ElectronicsDiagnostic.exe exists, run it.
-REM - Otherwise run via the Python module if a venv is present.
-REM - Otherwise print a friendly message pointing at the install docs.
+REM Launch ElectronicsDiagnostic on Windows from this project directory.
+REM Supports a venv inside ElectronicsDiagnostic\build\venv or one level above
+REM (useful when the venv was created in the extracted suite root).
 
 setlocal
 cd /d "%~dp0"
 
 if exist "ElectronicsDiagnostic.exe" (
     "ElectronicsDiagnostic.exe" %*
-    goto :eof
+    exit /b %ERRORLEVEL%
 )
+
+REM Source imports: keep both the application and ExpansionPack discoverable.
+set "PYTHONPATH=%~dp0src;%~dp0ExpansionPack;%PYTHONPATH%"
+
 if exist "build\venv\Scripts\python.exe" (
-    call build\venv\Scripts\activate.bat
+    "build\venv\Scripts\python.exe" -m eda %*
+    exit /b %ERRORLEVEL%
+)
+
+if exist "..\build\venv\Scripts\python.exe" (
+    "..\build\venv\Scripts\python.exe" -m eda %*
+    exit /b %ERRORLEVEL%
+)
+
+where py >nul 2>nul
+if %ERRORLEVEL% EQU 0 (
+    py -3 -m eda %*
+    exit /b %ERRORLEVEL%
+)
+
+where python >nul 2>nul
+if %ERRORLEVEL% EQU 0 (
     python -m eda %*
-    goto :eof
+    exit /b %ERRORLEVEL%
 )
-if exist "python.exe" (
-    python.exe -m eda %*
-    goto :eof
-)
-echo ElectronicsDiagnostic.exe not found.
-echo Run scripts\build_windows.bat to build it, or see README.md for the
-echo Python fallback.
-endlocal
+
+echo Python 3.10 or newer was not found.
+echo Install Python, then run this launcher again.
+exit /b 1

@@ -1,0 +1,4 @@
+demo-night-light-repair.pcbfix.json
+Source: DEADBOARD starter-kit example mod (examples/mods/starter-kit/boards/night-light-repair.pcbfix.json).
+Licence: CC0-1.0 (public domain, stated in examples/mods/starter-kit/mod.json).
+Vendored into ElectronicsDiagnostic for the Night Light cold-joint regression test (2026-12).

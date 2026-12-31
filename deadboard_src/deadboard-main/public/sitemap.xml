@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://deadboard.org/</loc>
+    <lastmod>2026-11-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deadboard.org/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://deadboard.org/ru.html" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deadboard.org/" />
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/ru.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://deadboard.org/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://deadboard.org/ru.html" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://deadboard.org/" />
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/app.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/learn.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/learn-multimeter.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/learn-shorts.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/learn-rails.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/learn-rework.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/boardview.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/learn-case-studies.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/modding.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/mod-reference.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/code-mods.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/mod-safety.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/mods-for-agents.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/privacy.html</loc>
+    <lastmod>2026-11-22</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://deadboard.org/stats.html</loc>
+    <lastmod>2026-11-23</lastmod>
+    <priority>0.4</priority>
+  </url>
+</urlset>

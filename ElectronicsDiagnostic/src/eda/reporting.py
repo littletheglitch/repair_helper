@@ -266,3 +266,210 @@ def save_pdf(session_id: int) -> Optional[Path]:
 
 def _escape(s: str) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+# ===========================================================================
+# Integrated case report (Phase 5)
+#
+# A comprehensive per-case report that adds the structured device info,
+# reported problem, diagnostic record (measurements with provenance + engine
+# execution log), hypotheses (v2 statuses + history), case references, and
+# the repair record. The original render_markdown() is preserved unchanged.
+# ===========================================================================
+
+def render_case_report(session_id: int) -> str:
+    """Full integrated repair report for one case."""
+    from . import case_management as CM
+    from . import engine_registry as ER
+    from . import case_references as CR
+    from .engines import hypotheses as HYP
+
+    case = CM.get_case(session_id)
+    if case is None:
+        return "# Error: case not found\n"
+    lines: list = []
+    lines.append(f"# Repair Case Report — {case.title}")
+    lines.append("")
+    lines.append(f"- **Case ID:** {case.id}")
+    lines.append(f"- **Case status:** {case.case_status}")
+    lines.append(f"- **Board / model:** {case.board_model or '(not specified)'}")
+    lines.append(f"- **Created:** {case.created_at}    **Updated:** {case.updated_at}")
+    lines.append(f"- **Report date:** {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+    lines.append("")
+
+    # Device information
+    d = case.device
+    lines.append("## Device information")
+    lines.append(f"- **Category:** {d.device_category or '(not specified)'}")
+    lines.append(f"- **Manufacturer:** {d.manufacturer or '(not specified)'}")
+    lines.append(f"- **Model:** {d.model or '(not specified)'}")
+    lines.append(f"- **Board revision:** {d.board_revision or '(not specified)'}")
+    lines.append(f"- **Chipset:** {d.chipset or '(not specified)'}")
+    lines.append(f"- **CPU/GPU:** {d.cpu_gpu or '(not specified)'}")
+    if d.components:
+        lines.append("- **Components:**")
+        for c in d.components:
+            lines.append(f"  - {c.get('designator','')} "
+                         f"{c.get('part_number','')} {c.get('role','')}".rstrip())
+    lines.append("")
+
+    # Reported problem
+    p = case.problem
+    if p.complaint or p.fault_description or p.initial_symptoms:
+        lines.append("## Reported problem")
+        if p.complaint:
+            lines.append(f"- **Complaint:** {p.complaint}")
+        if p.fault_description:
+            lines.append(f"- **Fault description:** {p.fault_description}")
+        if p.operating_conditions:
+            lines.append(f"- **Operating conditions:** {p.operating_conditions}")
+        if p.prior_attempts:
+            lines.append(f"- **Prior attempts:** {p.prior_attempts}")
+        if p.tech_observations:
+            lines.append(f"- **Technician observations:** {p.tech_observations}")
+        lines.append("")
+
+    # Measurements with provenance + expected values
+    ms = M.list_for(session_id)
+    lines.append("## Measurements")
+    if ms:
+        lines.append("| # | Name | Value | Unit | Point | Provenance | Expected |")
+        lines.append("|---|------|-------|------|-------|------------|----------|")
+        for i, m in enumerate(ms, 1):
+            lines.append(
+                f"| {i} | {m.name} | {m.value if m.value is not None else ''} "
+                f"| {m.unit} | {m.point or ''} | {m.provenance} "
+                f"| {m.expected_value or ''} |"
+            )
+    else:
+        lines.append("(none recorded)")
+    lines.append("")
+
+    # Diagnostic timeline
+    tl = sessions.timeline(session_id)
+    lines.append("## Diagnostic timeline")
+    if tl:
+        for ev in tl:
+            lines.append(f"- `{ev['event_at']}` **{ev['kind']}** — {ev['text']}")
+    else:
+        lines.append("(no events)")
+    lines.append("")
+
+    # Hypotheses (v2) with canonical statuses
+    hyps = database.query_all(
+        "SELECT * FROM hypotheses_v2 WHERE session_id=? ORDER BY rank",
+        (session_id,),
+    )
+    lines.append("## Hypotheses considered")
+    if hyps:
+        for h in hyps:
+            canon = HYP._CANON_STATUS.get(h["status"], h["status"])
+            lines.append(f"### {h['rank']}. {h['description']}  ({canon})")
+            if h["supporting"]:
+                lines.append(f"- **Supporting:** {h['supporting']}")
+            if h["contradicting"]:
+                lines.append(f"- **Contradicting:** {h['contradicting']}")
+            if h["required_evidence"]:
+                lines.append(f"- **Required evidence:** {h['required_evidence']}")
+            if h["suggested_test"]:
+                lines.append(f"- **Suggested test:** {h['suggested_test']}")
+            lines.append("")
+    else:
+        lines.append("(no hypotheses yet; run `analyze`)")
+    lines.append("")
+
+    # Hypothesis history (audit trail)
+    hist = HYP.hypothesis_history(session_id)
+    if hist:
+        lines.append("## Hypothesis history")
+        for r in hist:
+            lines.append(f"- `{r['changed_at']}` {r['hypothesis_key']}: "
+                         f"{r['old_status']} -> {r['new_status']} "
+                         f"({r['source']}: {r['reason']})")
+        lines.append("")
+
+    # Engine execution records
+    execs = ER.execution_history(session_id)
+    lines.append("## Engine execution records")
+    if execs:
+        lines.append("| Engine | Method | OK | Error | Provenance | Executed |")
+        lines.append("|--------|--------|----|-------|------------|----------|")
+        for e in execs:
+            lines.append(
+                f"| {e['engine']} | {e['method']} "
+                f"| {'yes' if e['ok'] else 'no'} "
+                f"| {(e['error_code'] or '') + ': ' + (e['error_msg'] or '')}"
+                f" | {e['provenance']} | {e['executed_at']} |"
+            )
+    else:
+        lines.append("(no engines executed against this case yet)")
+    lines.append("")
+
+    # Next tests
+    nt = database.query_all(
+        "SELECT test, where_to_measure, expected, rationale "
+        "FROM next_tests WHERE session_id=? ORDER BY id DESC LIMIT 5",
+        (session_id,),
+    )
+    if nt:
+        lines.append("## Recommended next tests")
+        for n in nt:
+            lines.append(f"- **{n['test']}** @ {n['where_to_measure']} "
+                         f"(expect {n['expected']}) — {n['rationale']}")
+        lines.append("")
+
+    # Case references (studies/knowledge/datasheets)
+    refs = CR.list_for_case(session_id)
+    if refs:
+        lines.append("## Supporting references")
+        for r in refs:
+            apptag = " (approved)" if r["approved"] else " (not approved)"
+            lines.append(f"- [{r['ref_kind']}] {r['ref_title']} "
+                         f"— {r['ref_location']}{apptag}")
+        lines.append("")
+
+    # Repair record
+    rp = case.repair
+    if (rp.identified_fault or rp.repair_actions or rp.replaced_components
+            or rp.outcome):
+        lines.append("## Repair record")
+        if rp.identified_fault:
+            lines.append(f"- **Identified fault:** {rp.identified_fault}")
+        if rp.repair_actions:
+            lines.append(f"- **Repair actions:** {rp.repair_actions}")
+        if rp.replaced_components:
+            lines.append(f"- **Replaced components:** {', '.join(rp.replaced_components)}")
+        if rp.rework:
+            lines.append(f"- **Rework:** {rp.rework}")
+        if rp.verification_procedure:
+            lines.append(f"- **Verification procedure:** {rp.verification_procedure}")
+        if rp.final_condition:
+            lines.append(f"- **Final device condition:** {rp.final_condition}")
+        if rp.outcome:
+            lines.append(f"- **Repair outcome:** {rp.outcome}")
+        if rp.repair_notes:
+            lines.append(f"- **Notes:** {rp.repair_notes}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+def save_case_report(session_id: int) -> Path:
+    md = render_case_report(session_id)
+    case_title = (CM_title(session_id) or "case")
+    safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in case_title)
+    out = config.app_dir("Reports") / f"case_report_{safe}_{session_id}.md"
+    out.write_text(md, encoding="utf-8")
+    return out
+
+
+def CM_title(session_id: int) -> Optional[str]:
+    s = sessions.get(session_id)
+    return s.title if s else None
+
+
+def search_history(query: str, limit: int = 50):
+    """Searchable repair history across all cases (delegates to case_management)."""
+    from . import case_management as CM
+    return CM.search_history(query, limit=limit)
+

@@ -1,0 +1,15 @@
+[   24.3s] 1 · load MNT Reform 2
+[  108.8s] 2 · probe C35.1 (healthy)  : 5.0 V
+[  166.7s] 3 · bench baseline · test bench: 2/3 objectives passing  ← board is broken · [Net-_D2-K_] golden=29.437
+[  250.7s] 4 · inject C35 leak 1Ω → probe C35.1 (faulty): 4.975 V
+[  448.8s] 5 · fix C35 → probe C35.1 (fixed): 5.0 V · test bench: 2/3 objectives passing  ← board is broken
+[  539.7s] 6 · inject L2 burnt → bench [Net-_D2-K_] golden=29.437 faulty=0.0 · probe L2.1=29.447 · test bench: 2/3 objectives passing  ← board is broken
+[  728.1s] 7 · fix L2 → bench [Net-_D2-K_] golden=29.437 faulty=29.4 · test bench: 2/3 objectives passing  ← board is broken
+
+ARC A · leak on C35 (same point C35.1): measurable sag True (healthy 5.0 → faulty 4.975 V)
+ARC A · exact restoration after fix   : True (fixed 5.0 vs healthy 5.0 V)
+ARC A · objectives back to baseline   : True (test bench: 2/3 objectives passing  ← board is broken)
+ARC B · open L2 collapsed Net-_D2-K_  : True (golden 29.437 → faulty 0.0 V)
+ARC B · same node back to golden      : True (faulty 29.4 vs golden 29.437 V)
+ARC B · objectives back to baseline   : True (test bench: 2/3 objectives passing  ← board is broken)
+ACCEPTANCE PASS

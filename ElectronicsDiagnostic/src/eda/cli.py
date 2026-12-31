@@ -14,7 +14,9 @@ question routed to the reasoning engine.
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -36,6 +38,12 @@ from . import orchestrator as ORCH
 from . import tool_interface as TI
 from . import context_manager as CM
 from . import model_registry as MR
+from . import registry
+from . import taskmgr as TM
+from . import edu as EDU
+from . import pdfstudy as PS
+from . import conversation as CV
+from . import board_assist as BA
 from .learning_system import LearningSession, ExplanationLevel
 from .learning_system import db as LDB
 from .learning_system import RepairToLearning
@@ -50,7 +58,9 @@ class Session:
 # ---- One-shot command handlers ----------------------------------------
 
 def cmd_help(args: List[str]) -> str:
-    return _HELP_TEXT
+    # The command reference lives in ``registry`` — the single source shared
+    # by the CLI, the TUI and the F1 help overlay.
+    return registry.cli_help_text()
 
 
 def cmd_new(args: List[str]) -> str:
@@ -114,6 +124,27 @@ def cmd_symptom(args: List[str]) -> str:
     return f"Recorded symptom: {text}"
 
 
+# Persian/Arabic script detection for the structured measurement syntax —
+# the structured entry takes LATIN input only (the bilingual chat flow is
+# the place for Persian); a Persian measurement line gets guidance, never a
+# silent misparse (a Persian diode-mode line was once typed as plain volts).
+_PERSIAN_RX = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+def _latin_measurement_error(line: str) -> Optional[str]:
+    """Guidance (in both languages) when a measurement line mixes in Persian
+    script. Latin digits/units keep the parse deterministic — Persian
+    decimal separators (٫) and unit words are where misparses began."""
+    if not _PERSIAN_RX.search(line):
+        return None
+    return ("اندازه‌گیری ساختاریافته فقط با حروف لاتین پذیرفته می‌شود.\n"
+            "  مثال: measure +3VALW = 3.31V\n"
+            "  مقاومت به زمین: measure R_GND_+3VALW = 4ohm\n"
+            "  تست دیود (ولت، خاموش): measure DIODE_+3VALW = 0.42V\n"
+            "(For mixed Persian chat, describe the reading inside the case "
+            "conversation instead — it understands Persian.)")
+
+
 def cmd_measure(args: List[str]) -> str:
     s = _require_session()
     if not s:
@@ -121,12 +152,17 @@ def cmd_measure(args: List[str]) -> str:
     if not args:
         return ("Usage: measure <name> = <value>[unit] [@ point]\n"
                 "Example: measure VIN = 19.4V @ board input\n"
-                "Example: measure resistance_to_ground = 12.4ohm")
+                "Example: measure resistance_to_ground = 12.4ohm\n"
+                "Diode test: measure DIODE_+3VALW = 0.42V  (power-off drop)")
     line = "measure " + " ".join(args)
+    fa = _latin_measurement_error(line)
+    if fa:
+        return fa
     parsed = M.parse_line(line)
     if not parsed:
         return (f"Could not parse: '{line}'\n"
-                "Expected: measure NAME = VALUE UNIT [@ point]")
+                "Expected: measure NAME = VALUE UNIT [@ point]\n"
+                "Diode test (volts, power-off): measure DIODE_+3VALW = 0.42V")
     mid = M.add(s.id, parsed)
     return (f"Recorded measurement #{mid}: {parsed['name']} = "
             f"{parsed.get('value')} {parsed.get('unit','')}".strip())
@@ -205,10 +241,52 @@ def cmd_add_file(args: List[str]) -> str:
     if not s:
         return ""
     if not args:
-        return ("Usage: add-file <path> [path2 ...]\n"
+        return ("Usage: add-file <path> [path2 ...]  ·  add-file --job "
+                "<path> [...]\n"
                 "Drag-and-drop the file into the CMD window and press Enter.")
+    # v1.1.15 (round-10): 'add-file --job <paths>' imports as a tracked
+    # background job (progress per file; cancel before the per-file
+    # transaction writes — an abandoned import writes nothing).
+    job_mode = args[0] == "--job"
+    paths = args[1:] if job_mode else args
+    if job_mode and not paths:
+        return "Usage: add-file --job <path> [path2 ...]"
+
+    def _import_one(j, raw):
+        raw = raw.strip().strip('"').strip("'")
+        if not raw:
+            return ""
+        path = Path(raw)
+        try:
+            res = D.import_file(path, session_id=s.id,
+                                requested_by="user", progress=j)
+        except Exception as e:
+            return f"  {raw}: FAILED ({e})"
+        return (
+            f"  {res.file_name}: {res.status} "
+            f"({res.file_type}, {res.size_bytes} bytes, "
+            f"sha256={res.sha256[:12]}…) — {res.message}")
+
+    if job_mode:
+        from . import jobs as _jobs
+
+        def _run(j):
+            out = []
+            for i, raw in enumerate(paths):
+                j.tick(100.0 * i / len(paths), f"importing {raw}")
+                out.append(_import_one(j, raw))
+            return "Import results:\n" + "\n".join(
+                ln for ln in out if ln)
+
+        try:
+            job = _jobs.start("import", f"import {len(paths)} file(s)",
+                              f"case#{s.id}" if s else "no-case", _run)
+        except RuntimeError as e:
+            return f" {e}"
+        return (f" JOB {job.id} started: import {len(paths)} file(s)\n"
+                f"  progress: 'task jobs' · cancel: 'task cancel {job.id}'")
     results = []
-    for raw in args:
+    for raw in paths:
         # Drag-and-drop on Windows quotes paths with spaces; shlex handles that,
         # but a user can also paste a bare path. Strip surrounding quotes.
         raw = raw.strip().strip('"').strip("'")
@@ -223,8 +301,8 @@ def cmd_add_file(args: List[str]) -> str:
             continue
         results.append(
             f"  {res.file_name}: {res.status} "
-            f"({res.file_type}, {res.size_bytes} bytes, sha256={res.sha256[:12]}â€¦) "
-            f"â€” {res.message}"
+            f"({res.file_type}, {res.size_bytes} bytes, sha256={res.sha256[:12]}…) "
+            f"— {res.message}"
         )
     return "Import results:\n" + "\n".join(results)
 
@@ -242,7 +320,7 @@ def cmd_documents(args: List[str]) -> str:
     for d in docs:
         lines.append(
             f"  #{d['id']}  {d['file_name']}  ({d['file_type']}, {d['status']}, "
-            f"{d['size_bytes']} bytes, sha256={d['sha256'][:12]}â€¦)"
+            f"{d['size_bytes']} bytes, sha256={d['sha256'][:12]}…)"
         )
     return "\n".join(lines)
 
@@ -612,9 +690,13 @@ def cmd_learn(args: List[str]) -> str:
 
 
 def cmd_db(args: List[str]) -> str:
-    """db <integrity|backup|recover|version>"""
+    """db <integrity|backup|restore|recover|version>"""
     if not args:
-        return "Usage: db <integrity|backup|recover|version>"
+        return ("Usage: db <integrity|backup|restore <path>|recover|version>\n"
+                "  backup          — SQLite-consistent .zip archive of DB + "
+                "Documents/ + Reports/ + settings\n"
+                "  restore <path>  — restore from that archive (verified "
+                "before reporting success)")
     from . import migrations as M
     if args[0] == "integrity":
         rep = M.integrity_check()
@@ -622,7 +704,21 @@ def cmd_db(args: List[str]) -> str:
         return json.dumps(rep, indent=2, default=str, ensure_ascii=False)
     if args[0] == "backup":
         p = M.backup()
-        return f"Backup saved: {p}"
+        return (f"Backup saved: {p}\n"
+                "  (SQLite-consistent copy of the database plus Documents/, "
+                "Reports/ and Config state — see 'db restore' to bring it "
+                "back)")
+    if args[0] == "restore":
+        if len(args) < 2:
+            return "Usage: db restore <backup.zip>"
+        rep = M.restore(args[1].strip().strip('"').strip("'"))
+        if rep.get("ok"):
+            out = (f"Restored from: {rep['restored_from']}\n"
+                   f"  database: {rep['to']} — integrity check OK\n"
+                   "  Documents/, Reports/ and Config state restored "
+                   "where present in the archive.")
+            return out
+        return f"Restore FAILED, previous data left untouched: {rep.get('error')}"
     if args[0] == "recover":
         rep = M.recover()
         import json
@@ -636,86 +732,9 @@ def cmd_exit(args: List[str]) -> str:
     raise EOFError
 
 
-_HELP_TEXT = """\
-Electronics Diagnostic Assistant â€” commands
+# The command reference (_HELP_TEXT) lives in eda.registry — the single
+# source shared by the CLI, the TUI and the F1 help overlay.
 
-Session
-  new <title> [board model]      Create and open a new repair session
-  open [<id>]                    Open a session by id; lists sessions if no id
-  sessions                       List all sessions
-  close                          Close the current session
-  notes [<text>]                 Add a note, or show notes with no args
-
-Diagnosis
-  symptom <description>          Record a reported symptom
-  measure <name> = <value>[unit] [@ point]
-                                 Record a measurement, e.g.
-                                   measure VIN = 19.4V @ board input
-                                   measure +3VALW = 3.31V
-                                   measure resistance_to_ground = 12.4ohm
-  analyze                        Run the evidence-based reasoning engine
-  next-test                      Show the recommended next test
-
-Documents (never auto-scanned; only files you submit)
-  add-file <path>                Import a datasheet/schematic/PDF/BoardView/BIOS
-  documents                      List imported documents for this session
-  remove-document <id>           Remove an imported document and its index
-  search <query>                 Keyword search over knowledge base + documents
-
-Reporting
-  report [--pdf]                 Save a Markdown (and optionally PDF) report
-
-Other
-  settings [show]                 Show settings and LLM-engine status
-  help                           This message
-  exit                           Quit
-
-Phase 2 computational engines (modular, deterministic; LLM only paraphrases)
-  engines                        List registered engines
-  engine <name> <method> [--key val ...]   Call an engine method
-  validate <name> <val> <unit> [--lo N --hi N --condition S]
-                                 Validate one measurement against a range
-  hypotheses                     Run the structured hypothesis manager (v2)
-  next-best-test                 Information-gain next-test recommendation
-  sequence [default|list|analyze|get <name>]   Power-sequence analysis
-  topology <add|netlist|on-net|origin|opens|shorts|unsupported> ...
-                                 Circuit topology graph
-  benchmark [run|--held-out]      Blind diagnostic benchmark
-  learn record <fault> [--replaced C1,C2 --confirming test --outcome fixed --unverified]
-                                 Record a completed repair case
-  db <integrity|backup|recover|version>   DB integrity / recovery
-
-Phase 3 LLM orchestration + model registry (LLM drives diagnosis; engines compute)
-  orchestrate [--iterations N --backend B]   LLM-driven diagnosis via tool calls
-  backend [show|auto|stub|llama_server|llama_cli|cloud|disabled|stop]
-                                 Show/switch the LLM backend
-  models [list|download <key>|verify <file>|info <key>|bundle <dir>|import <dir>]
-                                 Manage GGUF models (explicit download only)
-  model-settings [key val]       Get/set n_ctx/n_threads/n_batch/n_gpu_layers/etc.
-  model-profile [name]           Show/apply a CPU-only resource profile (low_memory|balanced|diagnostic)
-  ram                            Show resident RAM of the running model process
-  context                        Show the assembled context for the current session
-  tools                          List the tools the orchestrator can call
-  llm-benchmark [--backends stub,cloud]  Compare LLM backends on the orchestrator
-
-Phase 4 Engineering Learning & Skill Development (separate subsystem; LLM-driven diagnosis unchanged)
-  learning start [skill]        Start a Socratic learning path (one question at a time)
-  learning mode <repair|learning>  Switch between repair and learning mode
-  learning level <hint|guided|full>  Set the default explanation level (default: guided)
-  learning skills                List all 16 skill categories + your mastery level
-  learning progress              Summary of evidence-based mastery across skills
-  learning gaps                  Skills you have not yet reached apprentice on
-  learning review                Show concepts due for spaced review
-  learning exercise [skill]      Get the next exercise (adaptive pick, or a skill)
-  learning hint                  Get a hint (not the solution) for the current exercise
-  learning explain [hint|guided|full]  Show the explanation at a level (default: guided)
-  learning assess <answer>       Submit your answer to the current exercise (reasoning graded)
-  learning case <session_id>    Convert a completed repair session into a learning case
-  learning history [skill]      Show assessment history (append-only)
-
-Safety: resistance measurements require power off and discharged caps.
-        Live measurements require a stated ground reference and caution.
-"""
 
 
 # ---- LLM orchestration + model registry commands (Phase 3) -------------
@@ -904,12 +923,12 @@ def cmd_model_settings(args: List[str]) -> str:
 
 
 def cmd_model_profile(args: List[str]) -> str:
-    """model-profile [name] â€” show or apply a CPU-only resource profile.
+    """model-profile [name] — show or apply a CPU-only resource profile.
 
-    Profiles (for the 1Bâ€“1.5B Q4_K_M class on the 8 GB target):
+    Profiles (for the 1B–1.5B Q4_K_M class on the 8 GB target):
       low_memory  n_ctx=1024 threads=2 batch=256  (~1.2 GB)
-      balanced    n_ctx=2048 threads=4 batch=512  (~1.5â€“2 GB)  [start here]
-      diagnostic  n_ctx=4096 threads=4 batch=512  (~2.2â€“2.8 GB)
+      balanced    n_ctx=2048 threads=4 batch=512  (~1.5–2 GB)  [start here]
+      diagnostic  n_ctx=4096 threads=4 batch=512  (~2.2–2.8 GB)
 
     No profile is claimed optimal; run the hardware validation harness
     on the target to confirm fit. Applying a profile only changes
@@ -943,7 +962,7 @@ def cmd_model_profile(args: List[str]) -> str:
 
 
 def cmd_ram(args: List[str]) -> str:
-    """ram â€” show resident memory of the running llama-server/CLI."""
+    """ram — show resident memory of the running llama-server/CLI."""
     r = MR.ram_usage_mb()
     if not r["running"]:
         return ("No llama-server/llama-cli process is running. "
@@ -958,7 +977,7 @@ def cmd_ram(args: List[str]) -> str:
 
 
 def cmd_context(args: List[str]) -> str:
-    """context â€” show the assembled context for the current session."""
+    """context — show the assembled context for the current session."""
     s = _require_session()
     if not s:
         return ""
@@ -972,7 +991,7 @@ def cmd_context(args: List[str]) -> str:
 
 
 def cmd_tools(args: List[str]) -> str:
-    """tools â€” list the tools the orchestrator can call."""
+    """tools — list the tools the orchestrator can call."""
     specs = TI.build_catalog()
     lines = [f"{len(specs)} tools available to the orchestrator:", ""]
     for s in specs:
@@ -1081,7 +1100,7 @@ def cmd_learning(args: List[str]) -> str:
 
 
 def _learning_help() -> str:
-    return """learning â€” Engineering Learning & Skill Development (Phase 4)
+    return """learning — Engineering Learning & Skill Development (Phase 4)
 
 Subcommands:
   learning start [ohm_kirchhoff|voltage_divider|mosfet|...]
@@ -1118,7 +1137,7 @@ def _learning_start(args: List[str]) -> str:
         avail = ", ".join(sess.socratic.available_skills())
         return (f"No Socratic path for '{skill}'. Available: {avail}")
     return (f"[Socratic path: {turn.skill_key}, step {turn.step + 1}/"
-            f"{turn.question and '?'} â€” focus: {turn.focus}]\n{turn.question}")
+            f"{turn.question and '?'} — focus: {turn.focus}]\n{turn.question}")
 
 
 def _learning_mode(args: List[str]) -> str:
@@ -1193,7 +1212,7 @@ def _learning_gaps(args: List[str]) -> str:
     sess = _get_learning_session()
     gaps = sess.adaptive.gaps()
     if not gaps:
-        return ("No gaps detected â€” every skill is at practitioner or "
+        return ("No gaps detected — every skill is at practitioner or "
                 "expert. Run 'learning review' for spaced repetition.")
     lines = ["Knowledge gaps (skills below apprentice):"]
     for g in gaps:
@@ -1244,7 +1263,7 @@ def _learning_exercise(args: List[str]) -> str:
     ex = sess.generator.get(rec.exercise_id)
     if not ex:
         return f"Exercise {rec.exercise_id} not found."
-    out = [f"[Exercise #{ex.id} â€” skill: {ex.skill_key}, "
+    out = [f"[Exercise #{ex.id} — skill: {ex.skill_key}, "
            f"difficulty: {ex.difficulty}, source: {ex.source_kind}]",
            ex.prompt, "",
            f"Reason: {rec.reason}", "",
@@ -1308,6 +1327,18 @@ def _learning_assess(args: List[str]) -> str:
                f"({m.independent_solves} independent, "
                f"{m.distinct_exercises_solved} distinct, "
                f"{m.new_context_demos} new-context). {m.rationale}")
+    # v1.1 campus XP: reward a genuinely-solved exercise.
+    if ev.get("answer_in_range") or res.get("solved_independently"):
+        try:
+            b = EDU.award(EDU.XP["exercise_solved"], "exercise solved",
+                          "exercise", ex.id)
+            out.append(f"Campus: +{EDU.XP['exercise_solved']} XP · "
+                       + EDU.streak_summary())
+            if b["badges"]:
+                out.append("🏅 New badge(s): " + ", ".join(
+                    EDU.BADGES[k]["name"] for k in b["badges"]))
+        except Exception:
+            pass
     return "\n".join(out)
 
 
@@ -1329,7 +1360,7 @@ def _learning_case(args: List[str]) -> str:
            f"  Board: {case['board_model']}",
            f"  Symptoms: {', '.join(case['symptoms'][:3])}",
            f"  Confirmed: {case['confirmed']} (outcome: {case['outcome']})",
-           f"  Root cause: {case['confirmed_root_cause'] or '(unconfirmed â€” not disclosed)'}",
+           f"  Root cause: {case['confirmed_root_cause'] or '(unconfirmed — not disclosed)'}",
            f"  Relevant principles: {', '.join(case['relevant_principles'])}",
            f"  Knowledge gaps exposed: {len(case['knowledge_gaps'])}",
            f"  Follow-up exercises generated: {case['exercises_generated']}",
@@ -1357,6 +1388,745 @@ def _learning_history(args: List[str]) -> str:
 
 
 # ---- Dispatcher ---------------------------------------------------------
+
+# ---- Phase 5 integration: TUI + case management + datasets ---------------
+from . import case_management as case_mgmt
+from . import engine_registry as _ER
+from . import case_references as _CR
+from . import dataset_manager as _DM
+from . import integration as _INT
+from . import tui as _TUI
+
+
+def cmd_tui(args: List[str]) -> str:
+    """tui — launch the integrated terminal UI."""
+    config.ensure_layout()
+    database.init_db()
+    try:
+        from . import knowledge_base as _KB
+        _KB.load_builtin()
+    except Exception:
+        pass
+    try:
+        _ER.register_pack_shims()
+    except Exception:
+        pass
+    start = args[0] if args else "home"
+    _TUI.run(start)
+    return ""
+
+
+def cmd_theme(args: List[str]) -> str:
+    """theme [classic|neon|modern] — switch the TUI theme."""
+    name = args[0] if args else "classic"
+    return _TUI._set_theme(name)
+
+
+def _case_id_of_active() -> Optional[int]:
+    ac = case_mgmt.get_active_case()
+    return ac.id if ac else None
+
+
+def cmd_case(args: List[str]) -> str:
+    """case <subcommand> — unified case management.
+
+    subcommands: new <title> | open <id> | list | status <id> <status> |
+    device <id> <category|manufacturer|model|board|chipset|cpu>=<val> |
+    repair <id> <fault|actions|outcome>=<val> | active [<id>] | history |
+    search <query> | boardview [<path>] | detach
+    """
+    if not args:
+        return ("Usage: case new <title> | open <id> | list | status <id> <status> "
+                "| device <id> k=v | repair <id> k=v | active [<id>] | history | search <q> "
+                "| boardview <path> | netlist <path.cir> | html [out.html] | detach")
+    sub = args[0].lower()
+    rest = args[1:]
+    if sub == "new":
+        title = " ".join(rest) or "Untitled case"
+        c = case_mgmt.create_case(title)
+        case_mgmt.set_active_case(c.id)
+        Session.current = sessions.get(c.id)
+        return f"Created and activated case #{c.id}: {c.title}"
+    if sub == "open":
+        if not rest or not rest[0].isdigit():
+            return "Usage: case open <id>"
+        cid = int(rest[0])
+        if case_mgmt.get_case(cid) is None:
+            return f"Case #{cid} not found"
+        case_mgmt.set_active_case(cid)
+        Session.current = sessions.get(cid)
+        return f"Activated case #{cid}"
+    if sub == "list" or sub == "history":
+        cases = case_mgmt.list_cases(include_archived=(sub == "history"))
+        if not cases:
+            return "(no cases)"
+        return "\n".join(f"#{c.id} [{c.case_status}] {c.title} ({c.board_model})"
+                         for c in cases)
+    if sub == "status":
+        if len(rest) < 2 or not rest[0].isdigit():
+            return "Usage: case status <id> <status>"
+        ok, msg = case_mgmt.set_status(int(rest[0]), rest[1])
+        if ok and str(rest[1]).lower() in ("resolved", "repaired", "closed"):
+            b = EDU.award(EDU.XP["case_resolved"], "case resolved",
+                          "case", int(rest[0]))
+            msg += f"  (+{EDU.XP['case_resolved']} XP"
+            if b["badges"]:
+                msg += " · 🏅 " + ", ".join(EDU.BADGES[k]["name"]
+                                            for k in b["badges"])
+            msg += ")"
+        return msg if ok else f"Refused: {msg}"
+    if sub == "device":
+        # case device <id> manufacturer=Lenovo model=X1 ...
+        if not rest or not rest[0].isdigit():
+            return "Usage: case device <id> key=value ..."
+        cid = int(rest[0])
+        case = case_mgmt.get_case(cid)
+        if case is None:
+            return f"Case #{cid} not found"
+        kv = {}
+        for tok in rest[1:]:
+            if "=" in tok:
+                k, v = tok.split("=", 1)
+                kv[k.strip()] = v
+        d = case.device
+        for k, v in kv.items():
+            attr = {"category": "device_category", "board": "board_model"}.get(k, k)
+            if hasattr(d, attr):
+                setattr(d, attr, v)
+        case_mgmt.update_device(cid, d)
+        return f"Device updated for case #{cid}"
+    if sub == "repair":
+        if not rest or not rest[0].isdigit():
+            return "Usage: case repair <id> key=value ..."
+        cid = int(rest[0])
+        case = case_mgmt.get_case(cid)
+        if case is None:
+            return f"Case #{cid} not found"
+        rp = case.repair
+        for tok in rest[1:]:
+            if "=" in tok:
+                k, v = tok.split("=", 1)
+                attr = {"fault": "identified_fault", "actions": "repair_actions",
+                        "outcome": "outcome"}.get(k, k)
+                if hasattr(rp, attr):
+                    setattr(rp, attr, v)
+        case_mgmt.update_repair(cid, rp)
+        return f"Repair record updated for case #{cid}"
+    if sub == "active":
+        if not rest:
+            ac = case_mgmt.get_active_case()
+            return f"Active case: #{ac.id} {ac.title} [{ac.case_status}]" if ac else "No active case."
+        if rest[0].lower() in ("none", "clear"):
+            case_mgmt.set_active_case(None)
+            return "Active case cleared."
+        if rest[0].isdigit():
+            case_mgmt.set_active_case(int(rest[0]))
+            return f"Active case set to #{rest[0]}"
+        return "Usage: case active [<id>|none]"
+    if sub == "boardview":
+        if not rest:
+            row = BA.active_row(_case_id_of_active())
+            if not row:
+                return ("No boardview attached. Usage: case boardview "
+                        "<path.pcbfix.json>")
+            return (f"Attached boardview: {row['path']}\n"
+                    f"  title: {row['title']} · parts {row['n_components']} · "
+                    f"nets {row['n_nets']}\n"
+                    "Try: rail list · rail <name> · where <ref> · net <name>")
+        cid = _case_id_of_active()
+        if cid is None:
+            return "No active case. Open one first: case open <id>"
+        return BA.attach(cid, " ".join(rest))
+    if sub == "netlist":
+        # Same case, second input type: a SPICE deck feeds the SAME rail
+        # commands (rail inject / rail check) the boardview does — one
+        # pipeline, two input formats.
+        cid = _case_id_of_active()
+        if not rest:
+            row = BA.active_netlist_row(cid) if cid else None
+            if not row:
+                return ("No netlist attached. Usage: case netlist "
+                        "<path.cir|.net|.spice>")
+            return (f"Attached netlist: {row['path']}\n"
+                    f"  title: {row['title']} · elements {row['n_elements']} · "
+                    f"nodes {row['n_nodes']}\n"
+                    "Try: rail list · rail inject <node> <volts> · where <ref>")
+        if cid is None:
+            return "No active case. Open one first: case open <id>"
+        if rest[0].lower() in ("detach", "remove"):
+            return BA.detach_netlist(cid)
+        return BA.attach_netlist(cid, " ".join(rest))
+    if sub == "html":
+        # v1.1.4: extracted-connections view — interactive board map of the
+        # attached boardview/netlist (NOT the device's original schematic)
+        cid = _case_id_of_active()
+        if cid is None:
+            return "No active case. Open one first: case open <id>"
+        from . import connections_html as CH
+        return CH.render_case_html(cid, rest[0] if rest else None)
+    if sub == "detach":
+        cid = _case_id_of_active()
+        if cid is None:
+            return "No active case."
+        return BA.detach(cid)
+    if sub == "search":
+        q = " ".join(rest)
+        res = case_mgmt.search_history(q)
+        if not res:
+            return f"No cases match '{q}'"
+        return "\n".join(f"#{c.id} [{c.case_status}] {c.title} → {c.repair.outcome or 'pending'}"
+                         for c in res)
+    if sub == "report":
+        if not rest or not rest[0].isdigit():
+            return "Usage: case report <id>"
+        from . import reporting as _RP
+        p = _RP.save_case_report(int(rest[0]))
+        return f"Report saved: {p}"
+    return f"Unknown case subcommand: {sub}"
+
+
+def cmd_dataset(args: List[str]) -> str:
+    """dataset <status|index|reindex|manifest> — manage the local dataset."""
+    if not args or args[0].lower() == "status":
+        st = _DM.status()
+        return (f"Dataset directory: {st.directory}\n"
+                f"  EDS_DATA_DIR env: {st.ed_data_dir_env or '(not set — default)'}\n"
+                f"  sources detected: {st.sources_detected}\n"
+                f"  indexed: {st.indexed}   failed: {st.failed}   "
+                f"unsupported: {st.unsupported}   duplicates: {st.duplicates}\n"
+                f"  last index: {st.last_index_time or '(never)'}")
+    sub = args[0].lower()
+    if sub == "index":
+        m = _DM.index()
+        s = m["summary"]
+        return (f"Indexed {s['indexed']} of {s['sources_detected']} sources "
+                f"(failed {s['failed']}, unsupported {s['unsupported']}, "
+                f"duplicates {s['duplicates']}).")
+    if sub == "reindex":
+        m = _DM.index(force=True)
+        s = m["summary"]
+        return f"Reindexed: {s['indexed']} of {s['sources_detected']} sources."
+    if sub == "manifest":
+        m = _DM.manifest()
+        return f"Manifest: {m.get('summary', {})}  (generated {m.get('generated_at','(never)')})"
+    return "Usage: dataset [status|index|reindex|manifest]"
+
+
+def cmd_engines_extended(args: List[str]) -> str:
+    """integration — run the full engine sequence for the active case."""
+    ac = case_mgmt.get_active_case()
+    if ac is None:
+        return "No active case. Use: case new <title>  or  case open <id>"
+    _ER.register_pack_shims()
+    summ = _INT.run_diagnostic_sequence(ac.id)
+    lines = [f"Diagnostic sequence for case #{ac.id}:",
+             f"  steps: {len(summ.steps)}   failed: {summ.failed_engines or 'none'}",
+             f"  hypotheses: {len(summ.hypotheses)}"]
+    if summ.next_test:
+        nt = summ.next_test
+        lines.append(f"  next test: {nt.get('test','?')} @ {nt.get('where','?')}")
+    lines.append("  rule engine cross-check ran: "
+                 + ("yes" if summ.rule_engine_text else "no"))
+    return "\n".join(lines)
+
+
+def cmd_diagnose(args: List[str]) -> str:
+    """diagnose [<case id>] — actionable fault diagnosis: likely fault,
+    where to check next, expected values, and a decision tree."""
+    from . import diagnostic_advisor as _DA
+    if args and args[0].isdigit():
+        cid = int(args[0])
+        if case_mgmt.get_case(cid) is None:
+            return f"Case #{cid} not found"
+    else:
+        ac = case_mgmt.get_active_case()
+        if ac is None:
+            return "No active case. Use: case new <title>  or  case open <id>"
+        cid = ac.id
+    _ER.register_pack_shims()
+    return _DA.advise_text(cid)
+
+
+# ---- v1.1 Workbench upgrade: task manager / campus / PDF study / rails ----
+
+def cmd_task(args: List[str]) -> str:
+    """task <add|list|run|done|start|drop|note|edit|del|board> — the workbench
+    task manager (runs every feature in parallel). `task run` executes the
+    tasks' '$ <command>' lines concurrently (v1.1.6)."""
+    if not args or args[0] in ("board", "status"):
+        return TM.render_board()
+    sub = args[0].lower()
+    rest = args[1:]
+    parsed = TM.parse_args(rest)
+    opts, words = parsed["opts"], parsed["rest"]
+    if sub == "add":
+        title = " ".join(words)
+        if not title:
+            return ("Usage: task add <title> [--case <id>] [--prio high] "
+                    "[--due YYYY-MM-DD] [--ctx lesson|study|repair|board]")
+        tid = TM.add(title,
+                     detail=opts.get("detail", ""),
+                     context_kind=opts.get("ctx", opts.get("context_kind", "")),
+                     context_id=opts.get("context_id"),
+                     priority=opts.get("prio", opts.get("priority", "normal")),
+                     due_at=opts.get("due", ""))
+        return f"Task #{tid} added: {title}"
+    if sub == "list":
+        status = words[0] if words else "open"
+        rows = TM.list_tasks(status, opts.get("ctx", opts.get("context_kind", "")),
+                             opts.get("prio", opts.get("priority", "")),
+                             context_id=opts.get("context_id"))
+        return "\n".join(f"#{t['id']} [{t['status']}] ({t['priority']}) "
+                         f"{t['title']}" for t in rows) or "(no tasks)"
+    if sub == "run":
+        # Parallel execution (v1.1.6, Req 4): run every selected open
+        # task's '$ <command>' line concurrently in subprocesses.
+        from .taskrunner import run_parallel, DEFAULT_JOBS, DEFAULT_TIMEOUT_S
+        ids = [w for w in words if w.isdigit()]
+        try:
+            jobs = int(opts.get("jobs", DEFAULT_JOBS))
+            timeout = int(opts.get("timeout", DEFAULT_TIMEOUT_S))
+        except ValueError:
+            return "Usage: task run [id ...] [--jobs N] [--timeout S] [--dry]"
+        return run_parallel(task_ids=[int(i) for i in ids] or None,
+                            jobs=jobs, timeout=timeout,
+                            dry_run="dry" in opts or "dry_run" in opts)
+    # v1.1.15 (round-10): tracked heavy operations — 'task jobs' lists
+    # running/finished jobs (progress + notes), 'task cancel <id>' asks a
+    # job to abandon at its next checkpoint (nothing is written).
+    if sub == "jobs":
+        from . import jobs as _jobs
+        return "\n".join(_jobs.lines())
+    if sub == "cancel" and words:
+        from . import jobs as _jobs
+        return _jobs.cancel(words[0])
+    if not words or not words[0].isdigit():
+        return ("Usage: task <done|start|drop|note|edit|del> <id> [text]   "
+                "(task board — overview)")
+    tid = int(words[0])
+    text = " ".join(words[1:])
+    if sub == "done":
+        if TM.set_status(tid, "done"):
+            EDU.award(5, "task done", "task", tid)
+            return f"Task #{tid} done ✓ (+5 XP)"
+        return f"Task #{tid} not found"
+    if sub == "start":
+        return f"Task #{tid} in progress." if TM.set_status(tid, "doing") \
+            else f"Task #{tid} not found"
+    if sub == "drop":
+        return f"Task #{tid} dropped." if TM.set_status(tid, "dropped") \
+            else f"Task #{tid} not found"
+    if sub == "note":
+        if not text:
+            return "Usage: task note <id> <text>"
+        return f"Noted on #{tid}." if TM.note(tid, text) else f"Task #{tid} not found"
+    if sub == "edit":
+        return ("Updated." if TM.edit(tid, title=text or None,
+                                      priority=opts.get("prio"),
+                                      due_at=opts.get("due"))
+                else f"Task #{tid} not found")
+    if sub == "del":
+        return f"Deleted #{tid}." if TM.delete(tid) else f"Task #{tid} not found"
+    return f"Unknown task subcommand: {sub}"
+
+
+def cmd_study(args: List[str]) -> str:
+    """study — ONE unified learning path across every learning feature.
+
+    The review found the educational capabilities split between `edu`
+    and `learning` with no single path. `study` is that path: it shows
+    where you stand on the Electronics Math Path (placement + stages),
+    the general courses, open answer sessions, due reviews and the
+    adaptive exercise — each with the exact next command to run."""
+    prog = EDU.course_progress()
+    # --- Math Path position -------------------------------------------------
+    mp = EDU.COURSES[EDU.MATH_PATH]
+    mp_done = sum(1 for l in mp["lessons"]
+                  if prog.get(l["key"], {}).get("status") == "completed")
+    placed = EDU.placement_taken()
+    L = ["STUDY — your unified learning path", "═" * 60]
+    L.append("")
+    L.append("1) ELECTRONICS MATH PATH (step-by-step, stage-gated)")
+    if not placed:
+        L.append("   not started — take the 6-question placement first:")
+        L.append("     edu place")
+    else:
+        for i, l in enumerate(mp["lessons"], 1):
+            st = prog.get(l["key"], {}).get("status", "")
+            if st != "completed":
+                L.append(f"   Stage {i}/8 — edu lesson {l['key']}"
+                         f"   ({l['title']})")
+                break
+        else:
+            L.append("   all 8 stages complete 🏅 — keep it sharp with "
+                     "'learning review'")
+        L.append(f"   progress: {mp_done}/{len(mp['lessons'])} stages · "
+                 "details: edu path")
+    # --- general courses ----------------------------------------------------
+    nl = EDU.next_lesson()
+    if nl:
+        L.append("")
+        L.append("2) GENERAL COURSES")
+        L.append(f"   next lesson: {nl[2]} → {nl[1]['title']}"
+                 f"   (edu lesson {nl[1]['key']})")
+    # --- open answer sessions ----------------------------------------------
+    sess = database.query_all(
+        "SELECT quiz_state.set_id AS sid, quiz_sets.generator AS g, "
+        "quiz_sets.title AS t FROM quiz_state "
+        "JOIN quiz_sets ON quiz_sets.id = quiz_state.set_id")
+    L.append("")
+    L.append("3) OPEN ANSWER SESSIONS")
+    if not sess:
+        L.append("   none — start any of the above; answers route "
+                 "automatically (edu answer / pdfquiz answer)")
+    for s in sess:
+        if s["g"] == "edu-lesson":
+            L.append(f"   lesson quiz #{s['sid']} — {s['t']}  →  edu answer <1-4>")
+        elif s["g"] == "edu-placement":
+            L.append("   MATH-PATH PLACEMENT in progress  →  edu answer <1-4>")
+        else:
+            L.append(f"   PDF quiz #{s['sid']} — {s['t']}  →  pdfquiz answer <1-4> {s['sid']}")
+    # --- learning subsystem (best-effort) ----------------------------------
+    L.append("")
+    L.append("4) PRACTICE & SPACED REVIEW (adaptive)")
+    try:
+        lsess = _get_learning_session()
+        due = lsess.review.due_now()
+        if due:
+            L.append(f"   {len(due)} review(s) due now — learning review")
+        else:
+            L.append("   nothing due — learning review")
+        rec = lsess.adaptive.recommend_next()
+        if rec and rec.exercise_id:
+            L.append(f"   next exercise: {rec.skill_key} — learning exercise"
+                     + (f" {rec.skill_key}" if rec.skill_key else ""))
+        else:
+            L.append("   learning exercise  (adaptive pick)")
+    except Exception:
+        L.append("   learning exercise  ·  learning review")
+    L.append("")
+    L.append("XP today: " + EDU.streak_summary())
+    L.append("═" * 60)
+    L.append("Everything above is one path: math stages → courses → "
+             "practice → reviews.")
+    return "\n".join(L)
+
+
+def cmd_edu(args: List[str]) -> str:
+    """edu <status|courses|place|path|lesson <key>|answer <1-4>|badges|daily|
+    review> — the Duolingo-style campus: XP, streaks, levels, lesson
+    quizzes, and XP-earning spaced reviews (v1.1.6)."""
+    if not args or args[0] == "status":
+        return EDU.render_status()
+    sub = args[0].lower()
+    rest = args[1:]
+    if sub == "courses":
+        return EDU.render_courses()
+    if sub == "badges":
+        return EDU.render_badges()
+    if sub == "daily":
+        return EDU.render_daily()
+    if sub == "place":
+        return EDU.place_start()
+    if sub == "path":
+        return EDU.render_path()
+    if sub == "lesson":
+        if not rest:
+            return "Usage: edu lesson <key>   (list: edu courses / edu path)"
+        return EDU.lesson_start(rest[0])
+    if sub == "answer":
+        if not rest or not rest[0].isdigit():
+            return "Usage: edu answer <1-4>"
+        # routes by generator: open placement → place_answer, lesson →
+        # lesson_answer (a placement can never be graded as a lesson)
+        return EDU.answer(int(rest[0]))
+    if sub == "stop":
+        # close ONLY the lesson-quiz session (parallel-workbench fix):
+        # wiping the whole table also killed any open PDF quiz
+        database.execute(
+            "DELETE FROM quiz_state WHERE set_id IN "
+            "(SELECT id FROM quiz_sets WHERE generator IN "
+            "('edu-lesson', 'edu-placement'))")
+        return "Open lesson/placement quiz closed."
+    if sub == "review":
+        # Bridge the spaced-review queue into the campus XP economy
+        # (v1.1.6): due reviews were only visible via `learning review`
+        # and earning nothing — studying and the game loop stayed split.
+        sess = _get_learning_session()
+        if not rest or rest[0] == "list":
+            due = sess.review.due_now()
+            if not due:
+                upcoming = sess.review.upcoming(within_days=7)
+                if not upcoming:
+                    return ("Campus review: nothing due and nothing "
+                            "scheduled in the next 7 days.")
+                lines = ["Campus review: nothing due. Upcoming:"]
+                lines += [f"  - {u.skill_key}"
+                          + (f" (ex {u.exercise_id})" if u.exercise_id else "")
+                          + f" due {u.due_at}" for u in upcoming[:8]]
+                return "\n".join(lines)
+            lines = [f"Campus review — {len(due)} due now "
+                     "(grade with:  edu review <0-5> <skill> [ex-id]):"]
+            lines += [f"  - {d.skill_key}"
+                      + (f" (ex {d.exercise_id})" if d.exercise_id else "")
+                      + f" [interval={d.interval_days:.0f}d rep={d.repetitions}]"
+                      for d in due[:12]]
+            return "\n".join(lines)
+        if rest and rest[0].isdigit():
+            quality = int(rest[0])
+            if not 0 <= quality <= 5:
+                return "Quality must be 0–5 (SM-2: <3 = failed)."
+            if len(rest) < 2:
+                return "Usage: edu review <0-5> <skill> [ex-id]"
+            skill = rest[1]
+            ex_id = int(rest[2]) if len(rest) > 2 and rest[2].isdigit() else None
+            due = sess.review.due_now()
+            match = [d for d in due if d.skill_key == skill
+                     and (ex_id is None or d.exercise_id == ex_id)]
+            if not match:
+                return (f"'{skill}' is not due now — see: edu review list")
+            target = match[0]
+            state = sess.review.record_review(
+                target.skill_key, quality, exercise_id=target.exercise_id)
+            gained = EDU.XP["review_done"] if quality >= 3 else 1
+            res = EDU.award(gained, f"review {target.skill_key}",
+                            "review", state["review_id"])
+            nxt = (f"next review {state['due_at']}"
+                   f" (interval {state['interval_days']:.1f}d)")
+            msg = (f"Review '{target.skill_key}' graded {quality}/5 → {nxt}. "
+                   f"+{gained} XP (total {res['xp']}, level {res['level']})"
+                   + ("  🎉 level up!" if res["level_up"] else "")
+                   + (f"  badge: {', '.join(res['badges'])}"
+                      if res["badges"] else ""))
+            return msg
+        return "Usage: edu review [list]  |  edu review <0-5> <skill> [ex-id]"
+    return ("Usage: edu [status|courses|place|path|lesson <key>|"
+            "answer <1-4>|badges|daily|review]")
+
+
+def cmd_pdf(args: List[str]) -> str:
+    """pdf <add|list|notes> — import a PDF and extract faithful study notes."""
+    if not args:
+        return ("Usage: pdf add <file>  ·  pdf list  ·  "
+                "pdf notes <doc> [--pages a-b] [--save]")
+    sub = args[0].lower()
+    rest = args[1:]
+    if sub == "add":
+        if not rest:
+            return "Usage: pdf add <file.pdf>"
+        p = Path(rest[0]).expanduser()
+        r = D.import_file(p)
+        # v1.1.15 (round-10): a failed import is REJECTED, never
+        # "Imported" — no half-stored document may look saved.
+        if r.status == "failed":
+            return (f"REJECTED: {r.file_name} — {r.message}\n"
+                    "  Nothing was imported; the file was not stored.")
+        return (f"Imported #{r.doc_id}: {r.file_name} ({r.file_type}, "
+                f"{r.status}) — {r.message}")
+    if sub == "list":
+        docs = [d for d in D.list_documents() if d["file_type"] == "pdf"]
+        if not docs:
+            return "No PDFs imported yet. Use: pdf add <file.pdf>"
+        rows = []
+        for d in docs:
+            # meta may come back as a JSON string (DB TEXT column) — parse
+            # before .get, or 'str' has no attribute 'get' kills the listing.
+            meta = d.get("meta") or {}
+            if isinstance(meta, str):
+                try:
+                    meta = json.loads(meta)
+                except Exception:
+                    meta = {}
+            rows.append(f"#{d['id']} {d['file_name']} — {d['status']} "
+                        f"({(meta or {}).get('pages', '?')} pages)")
+        return "\n".join(rows)
+    if sub == "notes":
+        parsed = TM.parse_args(rest)
+        opts, words = parsed["opts"], parsed["rest"]
+        if not words:
+            return "Usage: pdf notes <doc-id|name> [--pages a-b] [--save]"
+        doc = PS.find_pdf_doc(words[0])
+        if not doc:
+            return f"PDF '{words[0]}' not found. See: pdf list"
+        lo, hi = 1, 10**9
+        pages_arg = opts.get("pages")
+        if pages_arg:
+            m = re.match(r"^(\d+)-(\d+)$", str(pages_arg))
+            if not m:
+                return "Pages format: --pages 12-40"
+            lo, hi = int(m.group(1)), int(m.group(2))
+            if not 1 <= lo <= hi:
+                return "Page range must be positive and in ascending order."
+        meta = doc.get("meta") or {}
+        if isinstance(meta, str):
+            try:
+                meta = json.loads(meta)
+            except Exception:
+                meta = {}
+        if meta.get("pages"):
+            hi = min(hi, int(meta["pages"]))
+        pages = PS.page_texts(doc["id"], lo, hi)
+        if not pages:
+            return ("No extractable text in that range — the PDF may be "
+                    "scanned (check the import status / OCR note).")
+        # v1.1.15 (round-10): Persian pages are not summarized — the
+        # English-only extractors would build an unreliable summary.
+        share, fa_pages = PS._persian_share(pages)
+        if pages and share >= 0.5:
+            return ("The selected pages are in Persian, which is not "
+                    "supported in this version — no summary was built. " 
+                    + CV.PERSIAN_NOT_SUPPORTED)
+        out = PS.render_notes(doc, lo, hi, pages)
+        if opts.get("save"):
+            kps = PS.key_points(pages)
+            nid = PS.save_notes(doc["id"], lo, hi, out, kps)
+            out += f"\n\nSaved as study-notes #{nid}."
+        return out
+    if sub == "notes-show":
+        if not rest or not rest[0].isdigit():
+            return "Usage: pdf notes-show <id>"
+        row = database.query_one("SELECT * FROM study_notes WHERE id=?",
+                                 (int(rest[0]),))
+        return row["summary"] if row else "Not found."
+    return "Usage: pdf [add <file>|list|notes <doc> --pages a-b|--save]"
+
+
+def cmd_pdfquiz(args: List[str]) -> str:
+    """pdfquiz <make|start|answer|list|export> — MCQs from the pages you studied."""
+    if not args or args[0] == "list":
+        return PS.list_sets()
+    sub = args[0].lower()
+    rest = args[1:]
+    parsed = TM.parse_args(rest)
+    opts, words = parsed["opts"], parsed["rest"]
+    if sub == "make":
+        if not words:
+            return ("Usage: pdfquiz make <doc-id|name> [--pages 12-40] "
+                    "[-n 10] — questions come from exactly those pages")
+        # v1.1.12: a page range typed as POSITIONAL args ('pdfquiz make 1
+        # 1-2 5') used to be silently ignored and the whole file was
+        # used — questions then came from pages the user never asked
+        # for (round-7 audit). Reject the extras with the documented
+        # form instead.
+        if len(words) > 1:
+            return ("Unexpected extra arguments: " + " ".join(words[1:]) + "\n"
+                    "Usage: pdfquiz make <doc-id|name> [--pages 12-40] [-n 10]\n"
+                    "The page range belongs in --pages 12-40, not as a "
+                    "positional argument.")
+        doc = PS.find_pdf_doc(words[0])
+        if not doc:
+            return f"PDF '{words[0]}' not found. See: pdf list"
+        lo, hi = 1, 10**9
+        pages_arg = opts.get("pages")
+        if pages_arg:
+            m = re.match(r"^(\d+)-(\d+)$", str(pages_arg))
+            if not m:
+                return "Pages format: --pages 12-40"
+            lo, hi = int(m.group(1)), int(m.group(2))
+            if not 1 <= lo <= hi:
+                return "Page range must be positive and in ascending order."
+        meta = doc.get("meta") or {}
+        if isinstance(meta, str):
+            try:
+                meta = json.loads(meta)
+            except Exception:
+                meta = {}
+        if meta.get("pages"):
+            hi = min(hi, int(meta["pages"]))
+        n_raw = str(opts.get("n") or "10").strip()
+        if not n_raw.isdigit() or not (1 <= int(n_raw) <= 30):
+            return "Question count must be a number between 1 and 30 (e.g. -n 10)."
+        n = int(n_raw)
+        try:
+            set_id, qs = PS.make_quiz(doc, lo, hi, n)
+        except ValueError as exc:
+            return f"Cannot build quiz: {exc}."
+        L = [f"Quiz set #{set_id} generated: {len(qs)} questions from indexed text in "
+             f"'{doc['file_name']}' pages {lo}–{hi}.", ""]
+        if len(qs) < n:
+            L.append(f"Only {len(qs)} distinct questions could be generated (requested {n}).")
+        if any(lo <= p <= hi for p in meta.get("ocr_pages", [])):
+            L.append("OCR text in this range may contain errors; verify questions on their source pages.")
+        for i, q in enumerate(qs, 1):
+            L.append(PS.render_question(q, i))
+        L.append("\nStart answering:  pdfquiz start " + str(set_id))
+        return "\n".join(L)
+    if sub in ("start", "resume"):
+        if not words or not words[0].isdigit():
+            return "Usage: pdfquiz start|resume <set-id>   (list: pdfquiz list)"
+        return PS.start(int(words[0]), keep=sub == "resume" or "--keep" in rest)
+    if sub == "answer":
+        if not 1 <= len(rest) <= 2 or not all(x.isdecimal() for x in rest):
+            return "Usage: pdfquiz answer <1-4> [set-id]"
+        return PS.answer(int(rest[0]), int(rest[1]) if len(rest) == 2 else None)
+    if sub == "stop":
+        # close ONLY the open PDF-quiz session(s) (parallel-workbench
+        # fix): edu lessons AND the math-path placement stay open —
+        # `stop` means "I'm done with THIS quiz", not "close everything"
+        rows = database.query_all(
+            "SELECT quiz_state.set_id AS sid, quiz_sets.title AS t FROM "
+            "quiz_state JOIN quiz_sets ON quiz_sets.id = quiz_state.set_id "
+            "WHERE quiz_sets.generator NOT IN ('edu-lesson', "
+            "'edu-placement')")
+        if rest:
+            if len(rest) != 1 or not rest[0].isdecimal():
+                return "Usage: pdfquiz stop [set-id]"
+            rows = [r for r in rows if r["sid"] == int(rest[0])]
+        if not rows:
+            return ("No open PDF quiz to stop.\n"
+                    "  (lesson/placement sessions are managed on the campus "
+                    "side: edu answer)")
+        for r in rows:
+            database.execute("DELETE FROM quiz_state WHERE set_id=?",
+                             (r["sid"],))
+        return ("Quiz closed: "
+                + ", ".join(f"#{r['sid']} {r['t']}" for r in rows)
+                + "\n(lesson and placement sessions were left open)")
+    if sub == "export":
+        if not words or not words[0].isdigit():
+            return "Usage: pdfquiz export <set-id>"
+        return "Exported: " + PS.export_markdown(int(words[0]))
+    return ("Usage: pdfquiz [make <doc> --pages a-b | start <id> | "
+            "answer <1-4> | list | export <id>]")
+
+
+def cmd_rail(args: List[str]) -> str:
+    """rail <list|name|inject name volts|check name value[ohm]> — mainboard
+    rail analysis on the case's attached boardview (Req 7)."""
+    ac = case_mgmt.get_active_case()
+    if ac is None:
+        return "No active case. Use: case new <title>  then  case boardview <path>"
+    if not args or args[0] in ("list", "rails"):
+        return BA.rails_list(ac.id)
+    sub = args[0].lower()
+    rest = args[1:]
+    if sub == "inject":
+        # v1.1.8: negative supply voltages are legal (rail inject -5V -5) —
+        # accept an optional sign and normalize Unicode minus variants.
+        if len(rest) == 2:
+            tok = (rest[1].replace("−", "-").replace("–", "-")
+                   .replace("—", "-"))
+            voltage = re.fullmatch(
+                r"([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*v?", tok, re.I)
+        else:
+            voltage = None
+        if voltage is None:
+            return ("Usage: rail inject <rail> <volts>   e.g. rail inject "
+                    "+3V3 3.3  ·  rail inject -5V -5")
+        return BA.inject(ac.id, rest[0], float(voltage.group(1)))
+    if sub == "signal":
+        if len(rest) not in (3, 4):
+            return ("Usage: rail signal <observed-node> <Vpp> <Hz> (base model)  |  "
+                    "rail signal <injected-node> <Vpp> <Hz> <observed-node> (injection model)")
+        try:
+            vpp, hz = float(rest[1]), float(rest[2])
+        except ValueError:
+            return "Enter numeric Vpp and Hz."
+        return BA.check_signal(ac.id, rest[0], vpp, hz, rest[3] if len(rest) == 4 else "")
+    if sub == "check":
+        return BA.check_input(ac.id, rest[0] if rest else "", " ".join(rest[1:]))
+    return BA.rail_report(ac.id, args[0])
+
 
 COMMANDS = {
     "help": cmd_help,
@@ -1399,6 +2169,20 @@ COMMANDS = {
     "tools": cmd_tools,
     "llm-benchmark": cmd_llm_benchmark,
     "learning": cmd_learning,
+    # Phase 5 integration (additive)
+    "tui": cmd_tui,
+    "theme": cmd_theme,
+    "study": cmd_study,
+    "case": cmd_case,
+    "dataset": cmd_dataset,
+    "integration": cmd_engines_extended,
+    "diagnose": cmd_diagnose,
+    # v1.1 Workbench upgrade (additive)
+    "task": cmd_task,
+    "edu": cmd_edu,
+    "pdf": cmd_pdf,
+    "pdfquiz": cmd_pdfquiz,
+    "rail": cmd_rail,
 }
 
 
@@ -1436,10 +2220,32 @@ def dispatch(line: str) -> str:
             raise
         except Exception as e:
             return f"Error in '{cmd}': {e}"
+    # Integrated diagnostic tools (Canifol / LTspice / TRACE / BVSense /
+    # DEADBOARD / Qucs-S / Chip Hippo / Fault-finder / REPAIR bench). The
+    # word list lives in ``registry`` so the CLI and the TUI accept exactly
+    # the same tool words.
+    if cmd in registry.TOOL_COMMANDS:
+        from . import tui as _tui
+        _sc, report = _tui.dispatch(line, "tools")
+        return report
+    # v1.1 board-aware chat commands (where U47 · rail +3VALW · rail inject
+    # +3V3 3.3 · rail check +5V 4.2ohm · net CHIP_PU) — only when the active
+    # case has a boardview attached.
+    try:
+        _ac = case_mgmt.get_active_case()
+        if _ac is not None:
+            _hooked = BA.chat_hook(_ac.id, line)
+            if _hooked is not None:
+                return _hooked
+    except Exception:
+        pass
     # Natural-language fallback: try measurement then symptom then search.
     nl = M.parse_line("measure " + line) if False else None  # placeholder
     # Try measurement parse first (the user may type "VIN = 19.4V").
     if "=" in line and any(c.isdigit() for c in line):
+        fa = _latin_measurement_error(line)
+        if fa:
+            return fa
         parsed = M.parse_line("measure " + line)
         if parsed:
             s = _require_session_silent()
@@ -1465,16 +2271,40 @@ def _require_session_silent() -> Optional[sessions.Session]:
 
 # ---- REPL ---------------------------------------------------------------
 
+def _retro_repl_banner() -> str:
+    """Double-line boxed intro for the REPL (matches the TUI chrome)."""
+    try:
+        eng = llm_engine.get_engine()
+        avail = eng.availability_report().splitlines()
+    except Exception:
+        avail = ["engine status unavailable"]
+    import textwrap as _tw
+    width = 76
+    inner = width - 4
+    avail_lines: List[str] = []
+    for ln in avail:
+        avail_lines.extend(_tw.wrap(ln, inner) or [""])
+    rows = [
+        _TUI._paint(f" EDS · ELECTRONICS DIAGNOSTIC SUITE · v{config.APP_VERSION} ",
+                    _TUI.C.BOLD, _TUI.C.AMBER),
+        "",
+        f" Root     {config.app_root()}",
+        f" Facts    {database.count_facts()} knowledge facts loaded",
+        *[f" Engine   {ln}" for ln in avail_lines],
+        "",
+        " Type  help  for commands ·  tui  for the retro TUI (TAB/⇧TAB · F1)",
+        " Tools: canifol · ltspice · qucs · trace · bvsense · deadboard ·",
+        "        chip · ff · repair",
+    ]
+    return "\n".join(_TUI._panel(" EDS ", rows, width, _TUI.C.CYAN))
+
+
 def repl() -> int:
     """Run the interactive read-eval-print loop."""
     config.ensure_layout()
     database.init_db()
     knowledge_base.load_builtin()
-    print(f"Electronics Diagnostic Assistant v{config.APP_VERSION}")
-    print(f"Root: {config.app_root()}")
-    eng = llm_engine.get_engine()
-    print(eng.availability_report())
-    print(f"Knowledge facts loaded: {database.count_facts()}")
+    print(_retro_repl_banner())
     print(safety.safety_banner())
     print("Type 'help' for commands.\n")
     prompt = config.load_settings().get("ui", {}).get("prompt", "repair> ")
@@ -1493,13 +2323,33 @@ def repl() -> int:
             print(out)
 
 
+def _boot_tui_if_interactive() -> bool:
+    """True when the app should start in the TUI (a real terminal, both
+    ends ttys, and no EDS_NO_TUI override)."""
+    if os.environ.get("EDS_NO_TUI"):
+        return False
+    try:
+        return sys.stdin.isatty() and sys.stdout.isatty()
+    except Exception:
+        return False
+
+
 def main(argv: Optional[List[str]] = None) -> int:
-    """Entry point for the console script / PyInstaller EXE."""
+    """Entry point for the console script / PyInstaller EXE.
+
+    Interactive terminal → the retro TUI. Piped stdin, a non-tty console or
+    EDS_NO_TUI=1 → the line REPL. Any arguments → one-shot command mode
+    (``--repl`` forces the REPL).
+    """
     argv = argv if argv is not None else sys.argv[1:]
     config.ensure_layout()
     database.init_db()
     knowledge_base.load_builtin()
     if not argv:
+        if _boot_tui_if_interactive():
+            return cmd_tui([])
+        return repl()
+    if argv[0] in ("--repl", "repl"):
         return repl()
     # One-shot mode: join all args and dispatch as a single line.
     line = " ".join(argv)

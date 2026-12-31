@@ -62,6 +62,53 @@ _STATUS_RANK = {
     STATUS_REJECTED: 5,
 }
 
+# Canonical mapping to the required status set
+# (Proposed / Under Investigation / Supported / Weakened / Rejected /
+#  Confirmed). The engine keeps its internal statuses (above) so existing
+# tests are unaffected; the hypothesis_history table records transitions in
+# the canonical vocabulary.
+_CANON_STATUS = {
+    STATUS_CONFIRMED: "Confirmed",
+    STATUS_STRONGLY_SUPPORTED: "Supported",
+    STATUS_PLAUSIBLE: "Supported",
+    STATUS_UNCERTAIN: "Under Investigation",
+    STATUS_CONTRADICTED: "Weakened",
+    STATUS_REJECTED: "Rejected",
+}
+
+
+def record_history(session_id: int, hypothesis_key: str,
+                   old_status: str, new_status: str,
+                   reason: str = "", source: str = "engine") -> None:
+    """Append one row to the hypothesis_history audit trail (v3 migration).
+
+    Failures (e.g. the table does not exist on an old DB) are swallowed so
+    the engine never breaks on a missing migration.
+    """
+    try:
+        database.execute(
+            "INSERT INTO hypothesis_history("
+            "session_id, hypothesis_key, old_status, new_status, "
+            "reason, source, changed_at) VALUES(?,?,?,?,?,?,?)",
+            (int(session_id), hypothesis_key, old_status or "",
+             new_status or "", reason, source, database.now_iso()),
+        )
+    except Exception:
+        pass
+
+
+def hypothesis_history(session_id: int) -> list:
+    """Return the full hypothesis change history for a session."""
+    try:
+        return database.query_all(
+            "SELECT hypothesis_key, old_status, new_status, reason, "
+            "source, changed_at FROM hypothesis_history "
+            "WHERE session_id=? ORDER BY id",
+            (int(session_id),),
+        )
+    except Exception:
+        return []
+
 
 @dataclass
 class Hypothesis:
@@ -216,6 +263,11 @@ class HypothesisEngine(Engine):
         return "; ".join(parts) + " (qualitative; no numerical probability)"
 
     def _persist(self, session_id: int, report: HypothesisReport) -> None:
+        # Capture prior statuses so we can record transitions (history).
+        old = {r["hypothesis_key"]: r["status"]
+               for r in database.query_all(
+                   "SELECT hypothesis_key, status FROM hypotheses_v2 WHERE session_id=?",
+                   (session_id,))}
         database.execute("DELETE FROM hypotheses_v2 WHERE session_id=?", (session_id,))
         now = database.now_iso()
         for h in report.hypotheses:
@@ -230,6 +282,14 @@ class HypothesisEngine(Engine):
                  " | ".join(h.contradicting),
                  " | ".join(h.required_evidence), h.suggested_test, h.rank, now, now),
             )
+            prev = old.get(h.hypothesis_key)
+            if prev != h.status:
+                canon_old = (_CANON_STATUS.get(prev, "Proposed")
+                             if prev else "Proposed")
+                canon_new = _CANON_STATUS.get(h.status, h.status)
+                record_history(session_id, h.hypothesis_key,
+                               canon_old, canon_new,
+                               reason="engine analyze", source="engine")
 
     # ---- list -------------------------------------------------------
     def _list(self, inputs: Dict[str, Any]) -> EngineResult:
@@ -265,16 +325,19 @@ class HypothesisEngine(Engine):
                              "session_id and hypothesis_key required", "hypothesis_key")
         basis = inputs.get("basis", "technician-confirmed")
         row = database.query_one(
-            "SELECT id FROM hypotheses_v2 WHERE session_id=? AND hypothesis_key=?",
+            "SELECT id, status FROM hypotheses_v2 WHERE session_id=? AND hypothesis_key=?",
             (int(sid), key),
         )
         if not row:
             return self._err("confirm", ErrorCode.NOT_APPLICABLE,
                              f"no hypothesis '{key}' in session {sid}")
+        old_status = row["status"]
         database.execute(
             "UPDATE hypotheses_v2 SET status=?, updated_at=? WHERE id=?",
             (STATUS_CONFIRMED, database.now_iso(), row["id"]),
         )
+        record_history(sid, key, _CANON_STATUS.get(old_status, old_status),
+                       "Confirmed", reason=basis, source="technician")
         desc = database.query_one(
             "SELECT description FROM hypotheses_v2 WHERE id=?", (row["id"],)
         )["description"]
@@ -289,16 +352,19 @@ class HypothesisEngine(Engine):
                              "session_id and hypothesis_key required", "hypothesis_key")
         basis = inputs.get("basis", "technician-rejected")
         row = database.query_one(
-            "SELECT id FROM hypotheses_v2 WHERE session_id=? AND hypothesis_key=?",
+            "SELECT id, status FROM hypotheses_v2 WHERE session_id=? AND hypothesis_key=?",
             (int(sid), key),
         )
         if not row:
             return self._err("reject", ErrorCode.NOT_APPLICABLE,
                              f"no hypothesis '{key}' in session {sid}")
+        old_status = row["status"]
         database.execute(
             "UPDATE hypotheses_v2 SET status=?, updated_at=? WHERE id=?",
             (STATUS_REJECTED, database.now_iso(), row["id"]),
         )
+        record_history(sid, key, _CANON_STATUS.get(old_status, old_status),
+                       "Rejected", reason=basis, source="technician")
         return self._ok("reject", value={"rejected": key, "basis": basis}, inputs=inputs)
 
     # ---- dispatch ---------------------------------------------------

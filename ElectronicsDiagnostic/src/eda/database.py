@@ -6,6 +6,7 @@ in tests. All multi-statement setup runs inside one transaction.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 import time
@@ -17,6 +18,11 @@ from . import config
 # Thread-local connections so the DB can be shared across the CLI thread and
 # the test runner without "objects created in one thread" errors.
 _connections: "Dict[int, sqlite3.Connection]" = {}
+
+# v1.1.15 (round-10): marks the CALLING thread as being inside a
+# transaction() block, so the shared execute() helper defers its
+# commit (the connection cache is per (pid, thread); same scope).
+_IN_ATOMIC: "Dict[int, bool]" = {}
 _lock = threading.Lock()
 
 # Phase 2 provenance tiers, in descending authority:
@@ -271,6 +277,7 @@ def init_db(path: Optional[Path] = None) -> None:
     try:
         from . import migrations as _m
         _m.migrate()
+        _m.ensure_v3_columns()
     except Exception:
         # Migrations must never block startup. If they fail, the app
         # still runs on the base schema; the user can run `db recover`.
@@ -289,9 +296,50 @@ def touch_session(session_id: int) -> None:
     )
 
 
+def transaction():
+    """Context manager for DEPENDENT writes (v1.1.15, round-10).
+
+    Every ``execute()`` commits on its own, so a chain of dependent
+    writes (quiz set + its questions, doc row + its chunks, case row +
+    meta) could tear on a crash, leaving half-written data that looks
+    saved. Inside this context all statements share ONE transaction:
+    on success everything commits together; on any exception EVERYTHING
+    rolls back and the error propagates — callers print success only
+    AFTER the block exits cleanly.
+
+        with database.transaction():
+            database.execute("INSERT ...", (...))
+            database.execute("INSERT ...", (...))
+    """
+    import contextlib
+
+    @contextlib.contextmanager
+    def _tx():
+        conn = connect()
+        key = os.getpid() ^ threading.get_ident()
+        conn.execute("BEGIN")
+        _IN_ATOMIC[key] = True
+        try:
+            yield conn
+        except Exception:
+            conn.rollback()
+            raise
+        else:
+            conn.commit()
+        finally:
+            _IN_ATOMIC.pop(key, None)
+
+    return _tx()
+
+
 def execute(sql: str, params: Iterable[Any] = ()) -> sqlite3.Cursor:
     conn = connect()
     cur = conn.execute(sql, tuple(params))
+    key = os.getpid() ^ threading.get_ident()
+    if _IN_ATOMIC.get(key):
+        # v1.1.15: inside a transaction() block — the manager commits
+        # or rolls back the WHOLE group; do not commit early.
+        return cur
     conn.commit()
     return cur
 

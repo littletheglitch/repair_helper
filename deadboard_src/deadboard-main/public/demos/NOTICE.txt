@@ -1,0 +1,77 @@
+DEADBOARD demo boards — third-party open hardware
+
+The files in this folder are converted from open-hardware designs and modified
+(faults planted for repair training). Each keeps the licence of its source design;
+the full licence texts are in licenses/. Nothing here implies endorsement by the
+original designers.
+
+demo-mnt-reform2-mb30.pcbfix.json
+  Source: MNT Reform 2 motherboard rev 3.0, MNT Research GmbH
+          https://source.mnt.re/reform/reform  (commit c3b7fad440a3fab3d4b99aab0e06010fca1122a4,
+          reform2-motherboard30-pcb/reform2-motherboard30.kicad_pcb)
+  Licence: CERN-OHL-S-2.0 (strongly reciprocal). This modified version is distributed under
+           the same licence; its source is this JSON file together with scripts/build-demos.ts
+           in the DEADBOARD repository and the upstream design above.
+  Changes: converted to the DEADBOARD scenario format; bench supply added; capacitor C173
+           shorted and liquid residue added at C97; test objectives and an encrypted flag added.
+
+demo-antmicro-jetson-nano-bb.pcbfix.json
+  Source: Jetson Nano / Xavier NX baseboard, Copyright (c) 2020-2024 Antmicro
+          https://github.com/antmicro/jetson-nano-baseboard  (commit d8d0b2d71ab4cc4bcdb204a09f78be40d4c8cda3,
+          jetson-nano-baseboard.kicad_pcb)
+  Licence: Apache-2.0
+  Changes: converted to the DEADBOARD scenario format; bench supply added; regulator U2
+           marked damaged and a press-sensitive cracked joint added at FB1; test objectives
+           and an encrypted flag added.
+  "Jetson" is a trademark of NVIDIA Corporation.
+
+demo-olimex-esp32-devkit-lipo.pcbfix.json
+  Source: ESP32-DevKit-LiPo Rev. D, OLIMEX Ltd
+          https://github.com/OLIMEX/ESP32-DevKit-LiPo  (commit 1ebbbb5ceaa84b1d67631d8d542d7f6128c19fc1,
+          HARDWARE/ESP32-DevKit-LiPo-Rev.D/ESP32-DevKit-Lipo_Rev_D.kicad_pcb)
+  Licence: Apache-2.0 (hardware, per the upstream README)
+  Changes: converted to the DEADBOARD scenario format; bench supply added; a cracked joint at
+           diode D1 and resistor R4 removed; test objectives and an encrypted flag added.
+
+demo-olimex-esp32-c3-devkit-lipo.pcbfix.json
+  Source: ESP32-C3-DevKit-Lipo Rev. D, OLIMEX Ltd
+          https://github.com/OLIMEX/ESP32-C3-DevKit-Lipo  (commit 5d93e79d46cf3b05782d9fe0f95a8a2e1ca6abbe,
+          HARDWARE/ESP32-C3-DevKit-Lipo_Rev_D/ESP32-C3-DevKit-Lipo_Rev_D.kicad_pcb)
+  Licence: CERN-OHL-S-2.0 (strongly reciprocal; hardware, per the upstream README, whose LICENSE
+           file is the GPL-3.0 for the software). This modified version is distributed under the
+           same licence; its source is this JSON file together with scripts/build-demos.ts in the
+           DEADBOARD repository and the upstream design above.
+  Changes: converted to the DEADBOARD scenario format; bench supply added; capacitor C5 shorted
+           and resistor R11 fitted as 22 kΩ (design: 49.9 kΩ); test objectives and an encrypted
+           flag added.
+  "ESP32" is a trademark of Espressif Systems; no endorsement implied.
+
+demo-esp32-c3-rust-board.pcbfix.json
+  Source: ESP32-C3-DevKit-RUST-1 (Rust ESP Board) rev. 1.2a, Espressif Systems and the esp-rs project
+          https://github.com/esp-rs/esp-rust-board  (commit efe1e8ad5c6dbc23b4365fef35af27545bc1381d,
+          hardware/esp-rust-board/esp-rust-board.kicad_pcb)
+  Licence: CERN-OHL-P-2.0 (permissive)
+  Changes: converted to the DEADBOARD scenario format; bench supply added at the USB-C connector;
+           a cracked joint at diode D4 and liquid residue (leakage) at C10 on CHIP_PU added; test
+           objectives and an encrypted flag added.
+
+demo-rana-tadpole-v2.pcbfix.json
+  Source: Rana Tadpole V2 motherboard, rana-sylvatica; PCB design by Quark (github.com/Armastardo)
+          https://github.com/rana-sylvatica/rana-tadpole  (commit db1d5a5a0b4e00a272889078d7c9a62c2d0f7549,
+          PCBs/Motherboard V2/KiCAD/Rana Tadpole V2.kicad_pcb)
+  Licence: CERN-OHL-S-2.0 (strongly reciprocal; stated in the upstream README, which has no separate
+           licence file). This modified version is distributed under the same licence; its source is
+           this JSON file together with scripts/build-demos.ts in the DEADBOARD repository and the
+           upstream design above. The Rana Tadpole is an open-source project: see the repository.
+  Changes: converted to the DEADBOARD scenario format; bench supply added at the USB-C VBUS;
+           capacitor C5 on the RP2040 core rail shorted; test objectives and an encrypted flag added.
+
+demo-rana-tadpole-v1.pcbfix.json
+  Source: Rana Tadpole (V1) motherboard, rana-sylvatica; PCB design by Quark (github.com/Armastardo)
+          https://github.com/rana-sylvatica/rana-tadpole  (commit db1d5a5a0b4e00a272889078d7c9a62c2d0f7549,
+          PCBs/Motherboard/KiCAD files/Rana Tadpole PCB.kicad_pcb)
+  Licence: CERN-OHL-S-2.0 (strongly reciprocal; stated in the upstream README). This modified version
+           is distributed under the same licence; its source is this JSON file together with
+           scripts/build-demos.ts in the DEADBOARD repository and the upstream design above.
+  Changes: converted to the DEADBOARD scenario format; bench supply added on +5V; a cracked joint at
+           the output pin of regulator U1; test objectives and an encrypted flag added.

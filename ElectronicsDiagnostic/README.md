@@ -22,6 +22,69 @@ absent, the application falls back to the rule engine's text and still works.
 
 ---
 
+
+
+## Fault-finder trainer (new tool)
+
+`ff` is the repair-bench game — a native port of geekychris's
+[fault-finding trainer](https://geekychris.github.io/tools/fault-finder/)
+(validated reading-for-reading against the original engine; see
+`vendor/faultfinder/README.md`). One of the bundled **81 real circuits**
+(secretly) gets a fault; you probe, then call it:
+
+```
+ff list                         # 81 circuits, 11 groups
+ff new challenge 2              # a job at difficulty 2 (practice shows the table)
+ff v J1.+ J1.-                  # DC volts (1 time unit)
+ff dio D1.A D1.K                # diode test (2) — power off
+ff scope U1.OUT                 # the waveform (2)
+ff call D1 reversed             # name the part and its defect
+ff reveal                       # give up: the fault + the expert's path
+ff teach led-backwards          # guided: the expert's steps, with readings
+```
+
+Scoring is the trainer's own: 1000 at par (3 time units) or less, −8 %
+per unit over, −40 % per wrong call, practice scores half. Every fault
+dealt is pre-simulated — only faults whose readings really move and that
+show a symptom (a dark LED, a stuck probe, a failed expectation) are
+offered; invisible ones never are. The meter models a real DMM: ohms
+are taken with the power off (nodal analysis, sources disconnected),
+the diode range pushes ~1 mA through 2.2 kΩ, continuity beeps under
+30 Ω, and DC volts average a varying signal over the settled run.
+Board faults (solder bridges between adjacent pads, hairline track
+cracks) come from the bundled A* maze router laying out the real PCB.
+
+## Integrated Diagnostic Tools (real engine)
+
+Seven offline tools, all powered by **eda.dbspice** — a faithful native
+Python port of the DEADBOARD SPICE engine (Apache-2.0, vendored under
+`vendor/deadboard/`, validated against the original TypeScript engine:
+same node voltages, branch currents, iteration counts).
+
+| Tool | What it does now |
+| --- | --- |
+| `ltspice <deck>` | Real SPICE: Newton–Raphson .op, nonlinear diode/BJT/MOSFET models, subcircuits, .dc sweeps, .tran with adaptive stepping |
+| `qucs <deck>` | AC small-signal sweep (complex MNA, nonlinear devices linearized around the OP) |
+| `trace <file.pcbfix.json> [net NAME]` | Real BoardView: true copper geometry (pads/traces/vias/pours), net search over real connectivity |
+| `bvsense <meas> / <ref>` · `bvsense board <file>` | Rail diff, or A/B: solve the faulty and the repaired board and diff every rail |
+| `deadboard start <id> · bench · ohm <ref> · fix <ref> · check` | The real training boards (MNT Reform 2 · 523 parts, Antmicro Jetson · 392 parts, …): power up, probe with a simulated handheld DMM, repair, run the objectives |
+| `canifol add/advance/list` | Repair-shop job queue (unchanged) |
+| `chip <gates>` | Digital logic truth tables / waveforms (unchanged) |
+
+Example — diagnose and repair the MNT Reform 2 (dead 3.3 V rail):
+
+```
+deadboard start demo-mnt-reform2-mb30
+deadboard bench          # +3V3 folds back to ~0.64 V → objectives FAIL
+deadboard ohm C173       # 0.8 Ω + CONTINUITY BEEP → shorted cap
+deadboard fix C173       # replace it
+deadboard check          # 3.300 V → all objectives PASS
+```
+
+The seven bundled boards live in `vendor/deadboard/public/demos/`; the
+full upstream source (browser app, tests, docs) is vendored too — see
+`vendor/deadboard/EDS_VENDOR_README.md`.
+
 ## 1. Quick start
 
 ### Option A — Run from source (no build)
@@ -35,6 +98,33 @@ python -m eda
 ```
 
 You get the interactive REPL (`repair> `). Type `help` for the command list.
+
+To open the integrated terminal UI (Home / Open Case / Studies):
+
+```bash
+python -m eda tui
+```
+
+On Windows, run this from the `ElectronicsDiagnostic` directory:
+
+```bat
+run.bat tui
+```
+
+The launcher looks for a virtual environment in both
+`ElectronicsDiagnostic\build\venv` and the parent suite's `build\venv`,
+then falls back to the installed Python launcher. It adds `src` and
+`ExpansionPack` to `PYTHONPATH`, so a separate editable install is not
+required just to test the source UI.
+
+The TUI is a native terminal interface with a persistent navigation rail,
+cyan/green/purple engineering panels, live case measurements, hypothesis
+records, next-test recommendations, local knowledge and learning summaries.
+On the Studies screen, use `search <topic>` to search local knowledge,
+`study-open <fact_id>` to open an entry, and `study-clear` to clear the filter.
+It does not require the external dataset archive; the built-in Knowledge files
+and deterministic engines remain available without it.
+See [docs/TUI_DESIGN.md](docs/TUI_DESIGN.md) for the UI layout and command reference.
 
 ### Option B — Build the standalone Windows EXE
 

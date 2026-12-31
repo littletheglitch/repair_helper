@@ -68,6 +68,23 @@ class Measurement:
     battery_state: str
     note: str
     taken_at: str
+    # Phase 5: provenance distinguishes actual technician readings from
+    # calculated / datasheet-reference / estimated / hypothesis values.
+    provenance: str = "actual"
+    expected_value: Optional[str] = None
+    expected_source: str = ""
+
+
+# Provenance kinds. Never silently convert an assumption into a verified fact.
+PROVENANCE_ACTUAL = "actual"            # technician measurement
+PROVENANCE_CALCULATED = "calculated"    # derived from a formula/engine
+PROVENANCE_DATASHEET = "datasheet_ref"  # from a datasheet reference
+PROVENANCE_ESTIMATED = "estimated"      # an estimate
+PROVENANCE_HYPOTHESIS = "hypothesis"    # from a hypothesis/AI suggestion
+PROVENANCE_KINDS = frozenset({
+    PROVENANCE_ACTUAL, PROVENANCE_CALCULATED, PROVENANCE_DATASHEET,
+    PROVENANCE_ESTIMATED, PROVENANCE_HYPOTHESIS,
+})
 
 
 def parse_line(line: str) -> Optional[dict]:
@@ -97,16 +114,21 @@ def parse_line(line: str) -> Optional[dict]:
 
 def add(session_id: int, m: dict) -> int:
     """Persist a parsed measurement. Never overwrites previous entries."""
+    prov = m.get("provenance", PROVENANCE_ACTUAL)
+    if prov not in PROVENANCE_KINDS:
+        prov = PROVENANCE_ACTUAL
     cur = database.execute(
         """INSERT INTO measurements(
             session_id, name, value, unit, raw_text, point, reference,
-            board_state, adapter_state, battery_state, note, taken_at
-        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+            board_state, adapter_state, battery_state, note, taken_at,
+            provenance, expected_value, expected_source
+        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             session_id, m["name"], m.get("value"), m.get("unit", ""),
             m.get("raw_text", ""), m.get("point", ""), m.get("reference", ""),
             m.get("board_state", ""), m.get("adapter_state", ""),
             m.get("battery_state", ""), m.get("note", ""), database.now_iso(),
+            prov, m.get("expected_value"), m.get("expected_source", ""),
         ),
     )
     mid = int(cur.lastrowid)
@@ -166,12 +188,12 @@ def identify_missing_context(session_id: int) -> List[str]:
                 "point; assume ground unless stated, but confirm to compare "
                 "with datasheet 'with respect to GND' values."
             )
-    if has_r:
+    if has_r or any(str(m.name).startswith("DIODE_") for m in ms):
         any_boardstate = any(m.board_state for m in ms)
         if not any_boardstate:
             gaps.append(
-                "Resistance measurements should be taken with power "
-                "disconnected and bulk capacitors discharged; board state "
-                "(powered/unpowered) is not recorded."
+                "Resistance and diode-test measurements are taken with "
+                "power disconnected and bulk capacitors discharged; board "
+                "state (powered/unpowered) is not recorded."
             )
     return gaps

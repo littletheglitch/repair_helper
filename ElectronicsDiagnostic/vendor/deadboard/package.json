@@ -1,0 +1,51 @@
+{
+  "name": "deadboard",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Board-level repair trainer: diagnose and fix simulated circuit boards on a realistic bench, in the browser.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tholtman1-del/deadboard.git"
+  },
+  "homepage": "https://github.com/tholtman1-del/deadboard#readme",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx test/solve.test.ts && tsx test/spice.test.ts && tsx test/differential.test.ts && tsx test/ngspice.test.ts && tsx test/devicelib.test.ts && tsx test/partdata.test.ts && tsx test/schematic.test.ts && tsx test/powertree.test.ts && tsx test/realism.test.ts && tsx test/thermal.test.ts && tsx test/intermittent.test.ts && tsx test/rework.test.ts && tsx test/soldering.test.ts && tsx test/terminals.test.ts && tsx test/clinch.test.ts && tsx test/laminate.test.ts && tsx test/flatpack.test.ts && tsx test/authoring.test.ts && tsx test/generate.test.ts && tsx test/autocheck.test.ts && tsx test/daily.test.ts && tsx test/boot.test.ts && tsx test/scope.test.ts && tsx test/camera.test.ts && tsx test/calibrate.test.ts && tsx test/kicad.test.ts && tsx test/brd.test.ts && tsx test/tvw.test.ts && tsx test/importnets.test.ts && tsx test/snapshot.test.ts && tsx test/catalog.test.ts && tsx test/i18n.test.ts && tsx test/demos.test.ts && tsx test/demoboards.test.ts && tsx test/videos.test.ts && tsx test/mods.test.ts && tsx test/modkernel.test.ts && tsx test/modcontent.test.ts && tsx test/modsolvers.test.ts && tsx test/modcode.test.ts && tsx test/modphase5.test.ts && tsx test/modphase6.test.ts && tsx test/docs.test.ts && tsx test/modio.test.ts && tsx test/community.test.ts && tsx test/touch.test.ts && tsx test/gamepad.test.ts && tsx test/analytics.test.ts && tsx test/attempts.test.ts && tsx test/adaptive.test.ts",
+    "spice": "tsx src/spice/cli.ts",
+    "schematic": "tsx src/io/schematic-cli.ts",
+    "calibrate": "tsx src/calibrate-cli.ts",
+    "demos": "tsx scripts/build-demos.ts",
+    "example-mod": "tsx scripts/build-example-mod.ts",
+    "bench-check": "tsx scripts/bench-check.ts",
+    "community": "tsx scripts/community.ts",
+    "mod-api": "tsx scripts/build-mod-api.ts",
+    "docs": "tsx scripts/build-docs.ts",
+    "videos": "tsx scripts/videos/record.ts",
+    "thumbs": "tsx scripts/thumbs.ts",
+    "showcase": "tsx scripts/promo/showcase.ts",
+    "parts": "tsx scripts/parts.ts",
+    "feedback": "tsx scripts/feedback.ts",
+    "attempts-report": "tsx scripts/attempts-report.ts",
+    "attempts-difficulty": "tsx scripts/attempts-difficulty.ts",
+    "attempts-compare": "tsx scripts/attempts-compare.ts",
+    "umami": "tsx scripts/umami.ts"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.51",
+    "marked": "18.1.2",
+    "playwright-core": "^1.58.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "earcut": "^3.0.1"
+  }
+}

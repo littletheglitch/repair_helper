@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Learn board-level PCB repair — DEADBOARD</title>
+    <meta name="description" content="Written PCB repair curriculum and interactive labs in your browser: multimeter testing, finding short circuits, power rails and boot current, oscilloscope diagnostics, and soldering rework." />
+    <meta name="theme-color" content="#090c0a" />
+    <link rel="canonical" href="https://deadboard.org/learn.html" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="DEADBOARD" />
+    <meta property="og:url" content="https://deadboard.org/learn.html" />
+    <meta property="og:title" content="Learn board-level PCB repair — DEADBOARD" />
+    <meta property="og:description" content="Step-by-step PCB troubleshooting guides paired with an interactive SPICE repair bench in your browser." />
+    <meta property="og:image" content="https://deadboard.org/home/bench-1400.jpg" />
+    <meta property="og:image:width" content="1400" />
+    <meta property="og:image:height" content="663" />
+    <meta property="og:image:alt" content="DEADBOARD interactive PCB repair bench in 3D" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Learn board-level PCB repair — DEADBOARD" />
+    <meta name="twitter:description" content="Step-by-step PCB troubleshooting guides paired with an interactive SPICE repair bench in your browser." />
+    <meta name="twitter:image" content="https://deadboard.org/home/bench-1400.jpg" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "LearningResource",
+            "name": "Learn board-level PCB repair",
+            "description": "Written PCB repair curriculum and interactive SPICE-simulated bench labs covering multimeter testing, short circuit localization, power rails, oscilloscope diagnostics, and soldering rework.",
+            "url": "https://deadboard.org/learn.html",
+            "isAccessibleForFree": true,
+            "learningResourceType": "Course",
+            "educationalLevel": "Beginner to Intermediate",
+            "provider": { "@type": "Organization", "name": "DEADBOARD", "url": "https://deadboard.org/" }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://deadboard.org/" },
+              { "@type": "ListItem", "position": 2, "name": "Learn", "item": "https://deadboard.org/learn.html" }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Can I learn board-level repair in a browser without physical equipment?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. For troubleshooting logic, instrument interpretation, and schematic/boardview workflow, a physics-based simulator lets you practice safely before buying a bench supply, thermal camera, or hot-air station."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How is DEADBOARD different from an electronics quiz?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "DEADBOARD simulates the circuit with a SPICE-style solver, a 2D finite-volume thermal plate, and realistic instrument models. Challenges are verified against electrical checks and encrypted to the repaired circuit topology."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I practice on my own KiCad or boardview boards?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Drop a KiCad .kicad_pcb, boardview .brd or .tvw, or shared .pcbfix.json file straight onto the bench, or package your boards, BOM, schematic, and repair challenges into a DEADBOARD mod."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="nav">
+      <a class="logo" href="./" aria-label="DEADBOARD home"><span data-mark></span><span class="wordmark">DEADBOARD</span></a>
+      <nav aria-label="Sections">
+        <a href="./">Home</a>
+        <a href="./learn.html" aria-current="page">Learn</a>
+        <a href="./modding.html">Mods</a>
+        <a href="https://github.com/tholtman1-del/deadboard">GitHub</a>
+      </nav>
+      <a class="btn primary small" href="./app.html">Open the bench</a>
+    </header>
+
+    <main id="main" class="doc-wrap">
+      <article class="doc">
+        <!--DOC-->
+        <!--DOCPAGER-->
+      </article>
+      <aside class="doc-side">
+        <!--DOCNAV-->
+        <div class="doc-cta">
+          <p class="eyebrow">&gt; interactive bench</p>
+          <p>Start with the 5-minute guided tutorial on First Light, or browse all training boards and real open-hardware demos.</p>
+          <a class="btn primary small" href="./app.html?tutorial=1">Start tutorial · 5 min</a>
+          <a class="btn ghost small" href="./app.html?boards">Browse all boards</a>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="foot">
+      <span class="logo small"><span data-mark></span><span class="wordmark">DEADBOARD</span></span>
+      <span class="muted">Board-level repair trainer · <span data-year></span></span>
+      <a href="./app.html">Open the bench</a>
+      <a href="./learn.html" aria-current="page">Repair guide</a>
+      <a href="./boardview.html">Boardview viewer</a>
+      <a href="./modding.html">Make a mod</a>
+      <a href="./app.html?feedback">Feedback</a>
+      <a href="./privacy.html">Privacy</a>
+    </footer>
+
+    <script type="module" src="./src/home/main.ts"></script>
+  </body>
+</html>

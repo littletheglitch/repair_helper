@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>DEADBOARD — board-level repair trainer</title>
+    <meta name="description" content="Bring dead boards back. Diagnose and repair simulated circuit boards on a realistic bench — multimeter, scope, bench supply, thermal camera and rework — then crack repair challenges." />
+    <meta name="theme-color" content="#090c0a" />
+    <link rel="canonical" href="https://deadboard.org/app.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DEADBOARD" />
+    <meta property="og:url" content="https://deadboard.org/app.html" />
+    <meta property="og:title" content="DEADBOARD — board-level repair trainer" />
+    <meta property="og:description" content="Diagnose and repair simulated circuit boards on a realistic bench — multimeter, oscilloscope, bench supply, thermal camera, and soldering rework — right in your browser." />
+    <meta property="og:image" content="https://deadboard.org/home/bench-1400.jpg" />
+    <meta property="og:image:width" content="1400" />
+    <meta property="og:image:height" content="663" />
+    <meta property="og:image:alt" content="DEADBOARD interactive PCB repair bench in 3D" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="DEADBOARD — board-level repair trainer" />
+    <meta name="twitter:description" content="Diagnose and repair simulated circuit boards on a realistic bench in your browser." />
+    <meta name="twitter:image" content="https://deadboard.org/home/bench-1400.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "DEADBOARD — board-level repair trainer",
+        "url": "https://deadboard.org/app.html",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web Browser",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "screenshot": "https://deadboard.org/home/bench-1400.jpg",
+        "description": "Diagnose and repair simulated circuit boards on a realistic bench — multimeter, scope, bench supply, thermal camera and rework — then crack repair challenges."
+      }
+    </script>
+    <!-- phones: home-screen icon and full-screen launch (the web manifest is added by the mobile layout) -->
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="DEADBOARD" />
+  </head>
+  <body style="margin:0;background:#090c0a">
+    <!-- shown until the app replaces it: the bundle takes a few seconds on a slow phone connection -->
+    <div id="app"><div class="boot" aria-label="Loading DEADBOARD" style="height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#aeb9b1;font:600 13px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.3em">
+      <span>DEADBOARD</span>
+      <span style="display:block;width:120px;height:2px;background:#222a25;overflow:hidden;border-radius:1px"><i style="display:block;width:40%;height:100%;background:#4be38a;animation:boot 1.1s ease-in-out infinite alternate"></i></span>
+      <style>@keyframes boot { from { transform: translateX(-100%) } to { transform: translateX(250%) } } @media (prefers-reduced-motion: reduce) { .boot i { animation: none !important } }</style>
+    </div></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,1558 @@
+{
+  "format": "deadboard-mod/2",
+  "id": "board-notes",
+  "name": "Board notes (knowledge packs for the shipped boards)",
+  "version": "1.23.0",
+  "author": "Biga73 (idea) · DEADBOARD",
+  "description": "An example data mod: a knowledge pack for every board that ships with DEADBOARD. Rails, where each one comes from, what to expect at which pin, and what a low reading usually means, each marked documented, derived or estimated. The packs describe the working board and point at likely causes, the way the board's hints do; they don't name the planted faults. Based on the device knowledge pack RFC by Biga73.",
+  "license": "CC0-1.0",
+  "homepage": "https://github.com/tholtman1-del/deadboard/tree/main/examples/mods/board-notes",
+  "requires": { "official-boards": "^1.0" },
+  "knowledge": [
+    {
+      "id": "first-light",
+      "board": "official-boards/boards/builtin-first-light",
+      "title": "First Light",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+3V", "nominal": 3.0, "domain": "always on",
+          "source": { "ref": "BT1", "kind": "3 V coin cell" },
+          "checks": [ { "at": "BT1", "expect": "≈3.0 V idle, ≈2.93 V with SW1 pressed", "readsLowIf": "the cell is flat or its holder doesn't make contact" } ],
+          "notes": "The cell sags about 70 mV under the LED's 9 mA: that's its internal resistance."
+        },
+        {
+          "net": "SW_OUT", "nominal": 2.93, "domain": "while SW1 is pressed",
+          "source": { "ref": "SW1", "kind": "push button" },
+          "checks": [ { "at": "R1", "pin": "1", "expect": "≈2.9 V pressed, 0 V released", "readsLowIf": "SW1 doesn't close, or a joint on SW1 is open" } ]
+        },
+        {
+          "net": "LED_A", "nominal": 2.0, "domain": "while SW1 is pressed",
+          "source": { "ref": "R1", "kind": "100 Ω series resistor" },
+          "checks": [
+            { "at": "R1", "pin": "2", "expect": "≈2.0 V pressed", "readsLowIf": "R1 is open (then R1 pin 2 reads 0 V while pin 1 reads 2.9 V)" },
+            { "at": "D1", "pin": "2", "expect": "≈2.0 V pressed (red LED), 0 V released", "readsLowIf": "the copper from R1 to D1 is open: compare with R1 pin 2" }
+          ],
+          "notes": "I = (2.93 − 2.00) V / 100 Ω ≈ 9 mA. If D1 pin 2 reads the full 2.9 V and D1 stays dark, no current flows through D1: it's open or reversed."
+        }
+      ],
+      "notes": [ "Current path: BT1 + → SW1 → R1 → D1 (anode pin 2, cathode pin 1) → BT1 −." ]
+    },
+    {
+      "id": "tut-cold-joint",
+      "board": "official-boards/boards/builtin-tut-cold-joint",
+      "title": "Cold Joint 101",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+3V", "nominal": 3.0, "domain": "always on",
+          "source": { "ref": "BT1", "kind": "3 V coin cell" },
+          "checks": [ { "at": "BT1", "expect": "≈2.95 V with D1 lit (≈7 mA)", "readsLowIf": "the cell is flat" } ]
+        },
+        {
+          "net": "LED_A", "nominal": 2.26, "domain": "always on",
+          "source": { "ref": "R1", "kind": "100 Ω series resistor" },
+          "checks": [ { "at": "D1", "pin": "2", "expect": "≈2.26 V (green LED)", "readsLowIf": "nothing reaches D1 through R1: an open joint or trace on either side of R1 (0 V, and the supply delivers no current)" } ],
+          "notes": "I = (2.95 − 2.26) V / 100 Ω ≈ 7 mA."
+        }
+      ],
+      "notes": [ "A through-hole part is soldered on the bottom side: a joint can look fine from the top and still be open." ]
+    },
+    {
+      "id": "tut-solder-bridge",
+      "board": "official-boards/boards/builtin-tut-solder-bridge",
+      "title": "Solder Bridge 101",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+3V", "nominal": 3.0, "domain": "always on",
+          "source": { "ref": "BT1", "kind": "3 V coin cell" },
+          "checks": [ { "at": "BT1", "expect": "≈2.93 V with D1 lit (≈9 mA)", "readsLowIf": "the cell is flat, or something downstream draws far more than 9 mA" } ]
+        },
+        {
+          "net": "LED_A", "nominal": 2.0, "domain": "always on",
+          "source": { "ref": "R1", "kind": "100 Ω series resistor" },
+          "checks": [ { "at": "D1", "pin": "2", "expect": "≈2.0 V (red LED)", "readsLowIf": "≈0 V while the supply still delivers current: D1's two pins are shorted together, so the current goes around it" } ],
+          "notes": "I = (2.93 − 2.00) V / 100 Ω ≈ 9 mA. With D1 shorted, R1 alone limits the current: about 3 V / 100 Ω."
+        }
+      ]
+    },
+    {
+      "id": "tut-polarity",
+      "board": "official-boards/boards/builtin-tut-polarity",
+      "title": "One-Way LED",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+3V", "nominal": 3.0, "domain": "always on",
+          "source": { "ref": "BT1", "kind": "3 V coin cell" },
+          "checks": [ { "at": "BT1", "expect": "≈2.94 V with D1 lit (≈7.6 mA)", "readsLowIf": "the cell is flat" } ]
+        },
+        {
+          "net": "LED_A", "nominal": 2.18, "domain": "always on",
+          "source": { "ref": "R1", "kind": "100 Ω series resistor" },
+          "checks": [ { "at": "D1", "pin": "2", "expect": "≈2.18 V (yellow LED)", "readsLowIf": "R1's path is open (0 V). The full cell voltage here with D1 dark means D1 doesn't conduct: open, or fitted the wrong way round" } ],
+          "notes": "I = (2.94 − 2.18) V / 100 Ω ≈ 7.6 mA."
+        }
+      ],
+      "notes": [ "An LED conducts from anode (pin 2) to cathode (pin 1, the flat side of the body and the K mark on the silkscreen)." ]
+    },
+    {
+      "id": "tut-resistor",
+      "board": "official-boards/boards/builtin-tut-resistor",
+      "title": "Resistor & Ohm's Law",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V", "nominal": 5.0, "domain": "always on",
+          "source": { "ref": "J1", "kind": "USB 5 V header" },
+          "checks": [ { "at": "J1", "expect": "≈5.0 V", "readsLowIf": "the supply isn't connected" } ]
+        },
+        {
+          "net": "LED_A", "nominal": 3.24, "domain": "always on",
+          "source": { "ref": "R1", "kind": "150 Ω series resistor" },
+          "checks": [ { "at": "D1", "pin": "2", "expect": "≈3.24 V (blue LED, ≈12 mA)", "readsLowIf": "too little current reaches D1: R1's value is far above 150 Ω, or a joint on R1 is open. Measure R1 with the power off" } ],
+          "notes": "I = (5.0 − 3.24) V / 150 Ω ≈ 12 mA (the simulator gives 11.7 mA)."
+        }
+      ]
+    },
+    {
+      "id": "tut-divider",
+      "board": "official-boards/boards/builtin-tut-divider",
+      "title": "Voltage Divider 101",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V", "nominal": 5.0, "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V input header" },
+          "checks": [ { "at": "R1", "pin": "1", "expect": "≈5.0 V", "readsLowIf": "the supply isn't connected" } ]
+        },
+        {
+          "net": "VOUT", "nominal": 2.5, "domain": "always on",
+          "source": { "ref": "R1", "kind": "divider top, 10 kΩ" },
+          "checks": [ { "at": "TP1", "expect": "2.50 V (2.3–2.7 V passes)", "readsLowIf": "the bottom resistor R2 is lower than R1, or R1 is open (then ≈0 V)" } ],
+          "notes": "Vout = 5 V × R2 / (R1 + R2) = 2.50 V with R1 = R2 = 10 kΩ, 0.25 mA through both. Nothing pulling VOUT down (R2 missing or open) leaves it at the full 5 V."
+        }
+      ]
+    },
+    {
+      "id": "transistor-switch",
+      "board": "official-boards/boards/builtin-transistor-switch",
+      "title": "Transistor Switch",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator (SPICE, 2N3904 model) on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+3V", "nominal": 3.0, "domain": "always on",
+          "source": { "ref": "J1", "kind": "3 V battery connector (2×AA)" },
+          "checks": [ { "at": "R2", "pin": "1", "expect": "≈2.8–3.0 V (2.81 V with SW1 pressed: the cells sag under the ≈23 mA load)", "readsLowIf": "the battery is flat or not connected" } ]
+        },
+        {
+          "net": "BASE", "domain": "while SW1 is pressed",
+          "source": { "ref": "R1", "kind": "1 kΩ base resistor" },
+          "checks": [ { "at": "TP1", "expect": "≈0.67 V pressed (one base–emitter diode drop, ≈2.1 mA into the base)", "readsLowIf": "≈0 V: SW1 or R1 is open. Close to +3V instead: the base–emitter junction is open (Q1 missing, or its base or emitter lead not soldered)" } ],
+          "notes": "Released, nothing drives the base: it reads a few hundred mV at most."
+        },
+        {
+          "net": "COLLECTOR", "domain": "both LED cathodes, switched to GND by Q1",
+          "source": { "ref": "Q1", "kind": "2N3904 NPN transistor (TO-92)" },
+          "checks": [ { "at": "TP2", "expect": "≈0.07 V pressed (Q1 fully on)", "readsLowIf": "it reads high instead: ≈2 V means Q1 never switches on (no base current, or Q1 open); ≈1.1 V with the LEDs only glowing means Q1 conducts with a gain near 1, i.e. it is fitted backwards" } ],
+          "notes": "Pressed, each LED takes ≈10.6 mA through its 68 Ω resistor: together ten times the base current (R1 is sized for that, the usual rule for a transistor switch). Released, the collector floats up to ≈2 V. Q1's pins: 1 emitter, 2 base, 3 collector; its flat face matches the D printed on the board."
+        }
+      ]
+    },
+    {
+      "id": "bridge-troll",
+      "board": "official-boards/boards/builtin-bridge-troll",
+      "title": "Bridge Troll",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+3V", "nominal": 3.0, "domain": "always on",
+          "source": { "ref": "BT1", "kind": "3 V coin cell" },
+          "checks": [ { "at": "BT1", "expect": "≈3.0 V idle, ≈2.88 V with SW1 pressed (≈15 mA)", "readsLowIf": "the cell is flat, or something on BUS draws far more than 15 mA" } ]
+        },
+        {
+          "net": "BUS", "nominal": 2.88, "domain": "while SW1 is pressed",
+          "source": { "ref": "SW1", "kind": "push button" },
+          "checks": [
+            { "at": "R1", "pin": "2", "expect": "≈2.88 V pressed, 0 V released", "readsLowIf": "SW1 doesn't close" },
+            { "at": "D1", "pin": "2", "expect": "≈2.0 V pressed (red LED, ≈8.8 mA)", "readsLowIf": "no current reaches D1 through R1: an open joint on R1 or D1" },
+            { "at": "D2", "pin": "2", "expect": "≈2.25 V pressed (green LED, ≈6.3 mA)", "readsLowIf": "≈0 V: D2's pins are shorted together, or R2's path is open" }
+          ],
+          "notes": "Each LED has its own 100 Ω resistor from BUS: R1 feeds D1, R2 feeds D2. The two branches don't depend on each other, so each can have its own fault."
+        }
+      ]
+    },
+    {
+      "id": "backwards-day",
+      "board": "official-boards/boards/builtin-backwards-day",
+      "title": "Backwards Day",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V", "nominal": 5.0, "domain": "always on",
+          "source": { "ref": "J1", "kind": "USB 5 V header" },
+          "checks": [
+            { "at": "J1", "expect": "≈5.0 V (≈20 mA with both LEDs lit)", "readsLowIf": "the supply isn't connected" },
+            { "at": "D1", "pin": "2", "expect": "≈2.19 V (yellow LED, ≈8.5 mA through R1)", "readsLowIf": "R1 is a much higher value than 330 Ω, or its path is open" }
+          ]
+        },
+        {
+          "net": "BLUE_A", "nominal": 3.24, "domain": "always on",
+          "source": { "ref": "R2", "kind": "150 Ω series resistor" },
+          "checks": [ { "at": "D2", "pin": "2", "expect": "≈3.24 V (blue LED, ≈11.7 mA)", "readsLowIf": "≈0 V at D2 while R2 pin 2 reads 5 V: the copper from R2 to D2 is open" } ]
+        }
+      ],
+      "notes": [ "Both LEDs hang straight off +5V, each through its own resistor: R1 330 Ω for the yellow D1, R2 150 Ω for the blue D2.", "The full 5 V at an LED's anode with the LED dark means no current flows through it: open, or fitted the wrong way round." ]
+    },
+    {
+      "id": "ghost-short",
+      "board": "official-boards/boards/builtin-ghost-short",
+      "title": "Ghost Short",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V_RAW", "nominal": 5.0, "domain": "input, before the fuse",
+          "source": { "ref": "J1", "kind": "5 V input header" },
+          "checks": [ { "at": "F1", "pin": "1", "expect": "≈5.0 V", "readsLowIf": "the supply isn't connected, or it is current-limiting into a short" } ]
+        },
+        {
+          "net": "+5V", "nominal": 5.0, "domain": "after the fuse",
+          "source": { "ref": "F1", "kind": "0.5 A fuse" },
+          "checks": [
+            { "at": "F1", "pin": "2", "expect": "≈5.0 V, the same as pin 1", "readsLowIf": "F1 is open. Before fitting a new one, measure +5V to GND with the power off: a fuse blows for a reason" },
+            { "at": "D1", "pin": "2", "expect": "≈2.24 V (green LED, ≈5.9 mA through R3 470 Ω)", "readsLowIf": "+5V is missing, or R3's path is open" }
+          ],
+          "notes": "Healthy board: ≈6.1 mA from J1 (the LED's 5.9 mA plus 0.25 mA through the divider). A short that blew F1 is on the fuse's output side: one before the fuse would never have blown it."
+        },
+        {
+          "net": "VOUT", "nominal": 2.5, "domain": "always on",
+          "source": { "ref": "R1", "kind": "divider top, 10 kΩ" },
+          "checks": [ { "at": "TP1", "expect": "2.50 V (2.3–2.7 V passes)", "readsLowIf": "+5V is missing, the bottom resistor R2 is lower than R1, or R1 is open" } ],
+          "notes": "Vout = 5 V × R2 / (R1 + R2) = 2.50 V with R1 = R2 = 10 kΩ."
+        }
+      ],
+      "powerUp": [ "+5V_RAW", "+5V" ]
+    },
+    {
+      "id": "smoke-test",
+      "board": "official-boards/boards/builtin-smoke-test",
+      "title": "Smoke Test",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V_IN", "nominal": 5.0, "domain": "input, before the fuse",
+          "source": { "ref": "J1", "kind": "5 V DC header" },
+          "checks": [ { "at": "F1", "pin": "1", "expect": "≈5.0 V", "readsLowIf": "the supply isn't connected, or it is current-limiting into a short" } ]
+        },
+        {
+          "net": "FUSED", "nominal": 5.0, "domain": "after the fuse",
+          "source": { "ref": "F1", "kind": "0.5 A fuse" },
+          "checks": [ { "at": "D1", "pin": "2", "expect": "≈5.0 V (D1's anode)", "readsLowIf": "F1 is open. Measure VRAIL to GND with the power off before fitting a new one" } ]
+        },
+        {
+          "net": "VRAIL", "nominal": 4.28, "domain": "after the series diode",
+          "source": { "ref": "D1", "kind": "1N4007 series diode" },
+          "checks": [
+            { "at": "TP1", "expect": "≈4.28 V (3.9–4.5 V passes)", "readsLowIf": "≈0 V: F1 is open or D1 blocks (fitted the wrong way round). Low but not zero: something leaks from VRAIL to GND" },
+            { "at": "D2", "pin": "2", "expect": "≈2.30 V (green LED, ≈9 mA through R1 220 Ω)", "readsLowIf": "VRAIL is low, or R1's path is open" }
+          ],
+          "notes": "D1 drops ≈0.72 V at 9 mA, so VRAIL sits a diode drop below the input. With the power off, diode mode across D1 reads about 0.7 V with red on the anode (pin 2) and OL the other way round."
+        }
+      ],
+      "powerUp": [ "+5V_IN", "FUSED", "VRAIL" ]
+    },
+    {
+      "id": "sagging-rail",
+      "board": "official-boards/boards/builtin-sagging-rail",
+      "title": "The Sagging Rail",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V", "nominal": 5.0, "domain": "always on",
+          "source": { "ref": "J1", "kind": "USB 5 V header" },
+          "checks": [ { "at": "R1", "pin": "1", "expect": "≈5.0 V (≈5.9 mA total)", "readsLowIf": "the supply isn't connected" } ]
+        },
+        {
+          "net": "VREF", "nominal": 2.5, "domain": "always on",
+          "source": { "ref": "R1", "kind": "divider top, 10 kΩ" },
+          "checks": [ { "at": "TP1", "expect": "2.50 V (2.3–2.7 V passes)", "readsLowIf": "the bottom resistor R2 is a lower value than R1 (10 kΩ), or VREF leaks to GND" } ],
+          "notes": "Vref = 5 V × R2 / (R1 + R2) = 2.50 V with R1 = R2 = 10 kΩ."
+        },
+        {
+          "net": "LED_A", "nominal": 3.14, "domain": "always on",
+          "source": { "ref": "R3", "kind": "330 Ω series resistor" },
+          "checks": [ { "at": "D1", "pin": "2", "expect": "≈3.14 V (blue LED, ≈5.6 mA)", "readsLowIf": "R3's path is open. The full 5 V here with D1 dark means no current flows through D1: check its path back to GND" } ]
+        }
+      ],
+      "notes": [ "This board uses both copper layers: D1's ground return runs through a via and the bottom side to TP2." ]
+    },
+    {
+      "id": "mnt-reform2-mb30",
+      "board": "official-boards/boards/demo-mnt-reform2-mb30",
+      "title": "MNT Reform 2 motherboard rev 3.0",
+      "provenance": { "kind": "design files + datasheets", "where": "set points from source.mnt.re/reform/reform @ c3b7fad and the regulators' datasheets (docs/calibration)", "confidence": "documented" },
+      "rails": [
+        {
+          "net": "30V_GATE", "nominal": 30, "domain": "input (bench supply)",
+          "source": { "ref": "J_BENCH", "kind": "bench supply, 30 V" },
+          "checks": [
+            { "at": "U7", "pin": "2", "expect": "≈30 V (U7's input)" },
+            { "at": "U9", "pin": "2", "expect": "≈30 V (U9's input)" }
+          ],
+          "notes": "In this demo the bench supply is clipped onto the gated input rail, after the input switch Q15. U7, U9 and U14 all run from it.",
+          "provenance": { "kind": "demo description", "where": "the board's description in DEADBOARD", "confidence": "documented" }
+        },
+        {
+          "net": "LPC_VCC", "nominal": 3.3, "domain": "always on",
+          "source": { "ref": "U14", "kind": "buck, LMR16006YQ3" },
+          "checks": [ { "at": "U18", "pin": "8", "expect": "≈3.3 V (the LPC's supply)", "readsLowIf": "U14 has no input (30V_GATE at pin 5) or isn't switching, or a part on LPC_VCC pulls it down" } ],
+          "notes": "U14's EN (pin 4) isn't connected, so LPC_VCC is there as soon as 30V_GATE is. It powers U18, the LPC11U24 system controller, which switches the other rails on.",
+          "provenance": { "kind": "board + part number", "where": "U14 is the fixed 3.3 V option (Q3 suffix); its FB pin (3) senses the output directly", "confidence": "derived" }
+        },
+        {
+          "net": "+5V", "nominal": 5.016, "domain": "switched on by the LPC",
+          "source": { "ref": "U7", "kind": "buck, LM62460" },
+          "checks": [
+            { "at": "C35", "expect": "4.85–5.15 V", "readsLowIf": "5V_PWR_EN (U7 pin 13) is low, U7 has no input, or a part on +5V pulls the rail down" },
+            { "at": "U7", "pin": "13", "expect": "high (≈3.3 V) once the LPC turns +5V on" }
+          ],
+          "notes": "Set point: 1.0 V × (1 + R90 100 kΩ / R93 24.9 kΩ) = 5.016 V. 5V_PWR_EN comes from U18 pin 43; R92 holds it low when the LPC doesn't drive it.",
+          "provenance": { "kind": "datasheet + divider", "where": "LM62460 VFB 1.0 V ±1 % (TI SNVSBZ4A); R90 / R93 as fitted", "confidence": "documented" }
+        },
+        {
+          "net": "+3V3", "nominal": 3.315, "domain": "switched on by the LPC",
+          "source": { "ref": "U9", "kind": "buck, LM62460" },
+          "checks": [
+            { "at": "C29", "expect": "3.2–3.4 V", "readsLowIf": "3V3_PWR_EN (U9 pin 13) is low, U9 has no input, or a part on +3V3 pulls the rail down. Enable high and the rail far below target: look for the part that gets hot" },
+            { "at": "U9", "pin": "13", "expect": "high (≈3.3 V) once the LPC turns +3V3 on" }
+          ],
+          "notes": "Set point: 1.0 V × (1 + R100 100 kΩ / R106 43.2 kΩ) = 3.315 V. 3V3_PWR_EN comes from U18 pin 48; R105 holds it low when the LPC doesn't drive it.",
+          "provenance": { "kind": "datasheet + divider", "where": "LM62460 VFB 1.0 V ±1 % (TI SNVSBZ4A); R100 / R106 as fitted", "confidence": "documented" }
+        },
+        {
+          "net": "+1V2", "nominal": 1.2, "domain": "from +5V, switched by the LPC",
+          "source": { "ref": "U13", "kind": "buck, TLV62568" },
+          "checks": [ { "at": "C37", "expect": "1.15–1.25 V", "readsLowIf": "+5V is missing (U13's input, pin 4), or its enable (U13 pin 1) is low" } ],
+          "notes": "Set point: 0.6 V × (1 + R178 100 kΩ / R179 100 kΩ) = 1.2 V. Enable: U18 pin 2 (1V2_PWR_EN) → R185 (0 Ω) → U13 pin 1; R188 holds it low.",
+          "provenance": { "kind": "datasheet + divider", "where": "TLV62568 VFB 0.6 V ±2 % (TI SLVSD89B); R178 / R179 as fitted", "confidence": "documented" }
+        },
+        {
+          "net": "+1V5", "nominal": 1.5, "domain": "from +5V, switched by the LPC",
+          "source": { "ref": "U19", "kind": "buck, TLV62568" },
+          "checks": [ { "at": "C34", "expect": "1.44–1.56 V", "readsLowIf": "+5V is missing (U19's input, pin 4), or its enable (U19 pin 1) is low" } ],
+          "notes": "Set point: 0.6 V × (1 + R180 150 kΩ / R181 100 kΩ) = 1.5 V. Enable: U18 pin 9 (PCIE1_PWR_EN) → R186 (0 Ω) → U19 pin 1; R189 holds it low.",
+          "provenance": { "kind": "datasheet + divider", "where": "TLV62568 VFB 0.6 V ±2 % (TI SLVSD89B); R180 / R181 as fitted", "confidence": "documented" }
+        }
+      ],
+      "powerUp": [ "30V_GATE", "LPC_VCC", "+5V", "+3V3", "+1V2", "+1V5" ],
+      "notes": [
+        "Power-up order, worked out from the board (derived): 30V_GATE → U14 (always on) → LPC_VCC → U18 drives the enables → +5V and +3V3 → +1V2 and +1V5, which take +5V as their input. Which rail the LPC switches first within a step is up to its firmware and isn't documented here.",
+        "A rail far below its target while its regulator has input and enable is usually being pulled down by a load, not a dead regulator."
+      ]
+    },
+    {
+      "id": "antmicro-jetson-nano-bb",
+      "board": "official-boards/boards/demo-antmicro-jetson-nano-bb",
+      "title": "Antmicro Jetson Nano / Xavier NX baseboard",
+      "provenance": { "kind": "design files + datasheets", "where": "set points from github.com/antmicro/jetson-nano-baseboard @ d8d0b2d and the regulators' datasheets (docs/calibration)", "confidence": "documented" },
+      "rails": [
+        {
+          "net": "VIN", "nominal": 12, "domain": "input (bench supply)",
+          "source": { "ref": "F3", "kind": "input fuse from the bench supply (12 V at the input connector)" },
+          "checks": [ { "at": "TP16", "expect": "≈12 V" } ],
+          "notes": "The board's README recommends a 12 V 2 A supply (6–36 V input range). In this demo the bench supply is clipped at the input connector, before the input fuse F3: an open F3 shows as a dead VIN. D14 sits across VIN and GND."
+        },
+        {
+          "net": "5V0_SYS", "nominal": 4.984, "domain": "from VIN",
+          "source": { "ref": "U6", "kind": "buck, SiC477" },
+          "checks": [
+            { "at": "C32", "expect": "4.7–5.2 V", "readsLowIf": "U6 has no input (pin 1), or its enable (pin 3, TP15) is low" },
+            { "at": "U6", "pin": "1", "expect": "≈12 V (VIN through FB1)", "readsLowIf": "the input path from VIN through FB1 is open" }
+          ],
+          "notes": "Set point: 0.8 V × (1 + R117 52.3 kΩ / R120 10 kΩ) = 4.984 V. R91 (100 kΩ) pulls the enable up from U6's input; TP15 is on the enable.",
+          "provenance": { "kind": "datasheet + divider", "where": "SiC477 VFB 0.800 V ±1 % over temperature (Vishay doc. 77113); R117 / R120 as fitted", "confidence": "documented" }
+        },
+        {
+          "net": "VDD_MOD", "nominal": 4.984, "domain": "compute module supply",
+          "source": { "ref": "FB2", "kind": "ferrite bead from 5V0_SYS" },
+          "checks": [ { "at": "TP38", "expect": "the same as 5V0_SYS (≈5.0 V)", "readsLowIf": "5V0_SYS is low, or FB2 or one of its joints is open" } ],
+          "provenance": { "kind": "board", "where": "FB2 joins 5V0_SYS to the module connector J15", "confidence": "derived" }
+        },
+        {
+          "net": "3V3_SYS", "nominal": 3.3, "domain": "from VIN, enabled by #RESET",
+          "source": { "ref": "U2", "kind": "buck, LM62440 (fixed 3.3 V)" },
+          "checks": [
+            { "at": "C26", "expect": "3.2–3.4 V", "readsLowIf": "U2 has no input (pins 8 and 12), its enable (pin 7) is low, or it isn't switching: look at /Supply/3V3_SW with the scope" },
+            { "at": "U2", "pin": "8", "expect": "≈12 V (VIN through FB3)" },
+            { "at": "U2", "pin": "7", "expect": "high (the simulator reads ≈3.3 V)" }
+          ],
+          "notes": "Fixed 3.3 V option: FB (pin 4) is tied to the output through R48 (0 Ω); 3.2587–3.3413 V. The enable comes through R44 (10 kΩ) from #RESET, the module's reset line on J15 pin 239; RST1 can pull it to GND.",
+          "provenance": { "kind": "datasheet + design", "where": "LM62440 fixed 3.3 V trim (TI SNVSAW8E); R48 fitted, R118 / R119 not fitted", "confidence": "documented" }
+        }
+      ],
+      "powerUp": [ "VIN", "5V0_SYS", "VDD_MOD", "3V3_SYS" ],
+      "notes": [
+        "Power-up order, worked out from the board (derived): VIN → U6 → 5V0_SYS → FB2 → VDD_MOD (the module). U2 also runs from VIN but is enabled from #RESET, so 3V3_SYS follows the module coming out of reset.",
+        "A converter with input and enable present and no output is a dead part; a converter whose input comes and goes when the board is pressed has a cracked joint on its input path."
+      ]
+    },
+    {
+      "id": "olimex-esp32-devkit-lipo",
+      "board": "official-boards/boards/demo-olimex-esp32-devkit-lipo",
+      "title": "OLIMEX ESP32-DevKit-LiPo (Rev. D)",
+      "provenance": { "kind": "design files + datasheets", "where": "set points from github.com/OLIMEX/ESP32-DevKit-LiPo @ 1ebbbb5 and the parts' datasheets (docs/calibration)", "confidence": "documented" },
+      "rails": [
+        {
+          "net": "/+5V_USB",
+          "nominal": 5,
+          "domain": "input (USB, bench supply)",
+          "source": { "ref": "J_BENCH", "kind": "bench supply, 5 V on the USB rail" },
+          "checks": [
+            { "at": "C4", "expect": "≈5.0 V" }
+          ],
+          "notes": "The micro-USB connector USB-UART1 feeds this rail; it also powers the CH340X USB-serial chip U2 (pin 7)."
+        },
+        {
+          "net": "+5V",
+          "nominal": 4.69,
+          "domain": "from USB",
+          "source": { "ref": "D1", "kind": "Schottky diode, 1N5819" },
+          "checks": [
+            { "at": "C1", "expect": "4.5–4.9 V", "readsLowIf": "nothing comes through D1 from the USB rail: the diode or one of its joints is open" },
+            { "at": "U1", "pin": "4", "expect": "4.5–4.9 V (the charger's input)" }
+          ],
+          "notes": "One Schottky drop below USB (about 0.3 V with the module running at 80 mA). +5V feeds the charger U1 and, through D2, the regulator. The diode keeps a battery from back-feeding the USB port.",
+          "provenance": { "kind": "board + datasheet", "where": "1N5819 forward curve (Diodes DS30217); the drop depends on the load", "confidence": "derived" }
+        },
+        {
+          "net": "Net-(C6-Pad1)",
+          "nominal": 4.39,
+          "domain": "regulator input (USB or battery)",
+          "source": { "ref": "D2", "kind": "Schottky diode from +5V; FET1 from VBAT" },
+          "checks": [
+            { "at": "C6", "expect": "4.2–4.6 V", "readsLowIf": "D2 is open, or +5V is low" }
+          ],
+          "notes": "An unnamed net: the regulator's input. On USB it comes through D2; without USB, the P-MOSFET FET1 (gate on +5V) turns on and feeds it from the battery. FET1's body diode conducts the other way only, VBAT towards here.",
+          "provenance": { "kind": "board", "where": "D2, FET1 (WPM2015, gate on +5V) and U3 pins 1 / 3 share this net", "confidence": "derived" }
+        },
+        {
+          "net": "+3.3V",
+          "nominal": 3.3,
+          "domain": "from the regulator input",
+          "source": { "ref": "U3", "kind": "LDO, HX6211A332 (fixed 3.3 V)" },
+          "checks": [
+            { "at": "C7", "expect": "3.2–3.4 V", "readsLowIf": "U3 has no input (pins 1 and 3), the rail is shorted, or U3 is dead" },
+            { "at": "U3", "pin": "1", "expect": "4.2–4.6 V (input; CE, pin 3, is tied to it)" }
+          ],
+          "notes": "Fixed 3.3 V ±2 %, 500 mA. CE is tied to the input, so U3 is always on when it has an input.",
+          "provenance": { "kind": "datasheet", "where": "HX6211 datasheet (LCSC C296224): ±2 %, dropout 120 mV at 100 mA", "confidence": "documented" }
+        },
+        {
+          "net": "VBAT",
+          "nominal": 4.2,
+          "domain": "battery (charger output)",
+          "source": { "ref": "U1", "kind": "linear Li-ion charger, BL4054B-42" },
+          "checks": [
+            { "at": "BAT1", "pin": "1", "expect": "≈4.2 V with no battery fitted", "readsLowIf": "U1 has no input (pin 4), or nothing connects PROG (pin 5) to GND: with PROG open the BL4054B shuts down" },
+            { "at": "U1", "pin": "5", "expect": "≈0 V with no battery fitted (PROG follows the charge current: 1.0 V at the full current)" }
+          ],
+          "notes": "Charge current = 1000 × 1.0 V / R4 (2.2 kΩ) ≈ 455 mA. CHARGING1 (yellow) lights through R3 while U1 pulls pin 1 low. With no battery the simulator holds BAT at the float voltage; a real charger with nothing on BAT may cycle and flicker the LED.",
+          "provenance": { "kind": "datasheet", "where": "Belling BL4054/BL4054B Rev 1.4: float 4.158–4.242 V, I = 1000 · V_PROG / R_PROG, PROG open = shutdown", "confidence": "documented" }
+        }
+      ],
+      "powerUp": [ "/+5V_USB", "+5V", "Net-(C6-Pad1)", "+3.3V", "VBAT" ],
+      "notes": [
+        "Power path, worked out from the board (derived): USB → D1 → +5V → D2 → U3 → +3.3V; +5V also → U1 → VBAT. Without USB, FET1 connects VBAT to U3's input.",
+        "No battery on the bench: the BAT pin shows the charger's float voltage. A charger that reads 0 V there with its input present has lost its PROG resistor, or is dead."
+      ]
+    },
+    {
+      "id": "olimex-esp32-c3-devkit-lipo",
+      "board": "official-boards/boards/demo-olimex-esp32-c3-devkit-lipo",
+      "title": "OLIMEX ESP32-C3-DevKit-Lipo (Rev. D)",
+      "provenance": { "kind": "design files + datasheets", "where": "set points from github.com/OLIMEX/ESP32-C3-DevKit-Lipo @ 5d93e79 and the parts' datasheets (docs/calibration)", "confidence": "documented" },
+      "rails": [
+        {
+          "net": "+5V_USB",
+          "nominal": 5,
+          "domain": "input (USB-C, bench supply)",
+          "source": { "ref": "J_BENCH", "kind": "bench supply, 5 V on the USB rail" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈5.0 V" }
+          ],
+          "notes": "VBUS of the USB-C connector USB-C1. R2 / R4 (5.1 kΩ) on CC1 / CC2 ask the host for 5 V."
+        },
+        {
+          "net": "+5V",
+          "nominal": 4.7,
+          "domain": "from USB",
+          "source": { "ref": "D1", "kind": "Schottky diode, 1N5819" },
+          "checks": [
+            { "at": "C1", "expect": "4.5–4.9 V", "readsLowIf": "nothing comes through D1 from USB" },
+            { "at": "U1", "pin": "4", "expect": "4.5–4.9 V (the charger's input)" }
+          ],
+          "provenance": { "kind": "board + datasheet", "where": "1N5819 forward curve (Diodes DS30217); the drop depends on the load", "confidence": "derived" }
+        },
+        {
+          "net": "Net-(D2-K)",
+          "nominal": 4.4,
+          "domain": "buck input (USB or battery)",
+          "source": { "ref": "D2", "kind": "Schottky diode from +5V; FET1 from VBAT" },
+          "checks": [
+            { "at": "C2", "expect": "4.2–4.6 V", "readsLowIf": "D2 is open, +5V is low, or the buck draws far too much (a short on +3.3V)" },
+            { "at": "U2", "pin": "1", "expect": "4.2–4.6 V (EN, tied to VIN on pin 4)" }
+          ],
+          "notes": "An unnamed net: U2's input. FET1 (IRLML6402, gate on +5V) feeds it from the battery when USB is absent.",
+          "provenance": { "kind": "board", "where": "D2, FET1 and U2 pins 1 / 4 share this net", "confidence": "derived" }
+        },
+        {
+          "net": "+3.3V",
+          "nominal": 3.245,
+          "domain": "from the buck input",
+          "source": { "ref": "U2", "kind": "buck, SY8089AAAC (adjustable)" },
+          "checks": [
+            { "at": "C6", "expect": "3.15–3.35 V", "readsLowIf": "something on the rail pulls it down (thermal camera: the hot part), or U2 has no input" },
+            { "at": "U2", "pin": "5", "expect": "≈0.6 V (FB)" }
+          ],
+          "notes": "Set point: 0.6 V × (1 + R10 220 kΩ / R11 49.9 kΩ) = 3.245 V. A rail that sits near the buck's input (≈4.5 V) means the divider is wrong: U2 then runs at full duty and passes its input through. Into a short U2 holds its 3.5 A current limit (SY8089A: hiccup mode on a real part).",
+          "provenance": { "kind": "datasheet + divider", "where": "SY8089 VREF 0.588–0.612 V (Silergy AN_SY8089/A Rev. 0.9A); R10 / R11 as designed", "confidence": "documented" }
+        },
+        {
+          "net": "VBAT",
+          "nominal": 4.2,
+          "domain": "battery (charger output)",
+          "source": { "ref": "U1", "kind": "linear Li-ion charger, TP4054-42" },
+          "checks": [
+            { "at": "BAT1", "pin": "1", "expect": "≈4.2 V with no battery fitted", "readsLowIf": "U1 has no input (pin 4), or PROG (pin 5) has no resistor to GND" },
+            { "at": "U1", "pin": "5", "expect": "≈0 V with no battery fitted (PROG follows the charge current: 1.0 V at the full current)" }
+          ],
+          "notes": "Charge current = 1000 V / R5 (10 kΩ) = 100 mA. CHARGING1 lights through R3 while U1 pulls CHRG (pin 1) low. VBAT has no capacitor of its own on this board.",
+          "provenance": { "kind": "datasheet", "where": "ShenZhen TPOWER TP4054 V2.2: float 4.158–4.242 V, R_PROG = 1000 V / I_BAT", "confidence": "documented" }
+        }
+      ],
+      "powerUp": [ "+5V_USB", "+5V", "Net-(D2-K)", "+3.3V", "VBAT" ],
+      "notes": [
+        "Power path, worked out from the board (derived): USB-C → D1 → +5V → D2 → U2 (buck) → +3.3V; +5V also → U1 → VBAT. Without USB, FET1 connects VBAT to U2's input.",
+        "A warm board with a low 3.3 V rail: find the hot part before replacing anything. After a repair, measure the rail again: two faults can hide behind each other."
+      ]
+    },
+    {
+      "id": "esp32-c3-rust-board",
+      "board": "official-boards/boards/demo-esp32-c3-rust-board",
+      "title": "ESP32-C3-DevKit-RUST-1 (Rust ESP Board, rev. 1.2a)",
+      "provenance": { "kind": "design files + datasheets", "where": "set points from github.com/esp-rs/esp-rust-board @ efe1e8a and the parts' datasheets (docs/calibration)", "confidence": "documented" },
+      "rails": [
+        {
+          "net": "Net-(D6-Pad2)",
+          "nominal": 5,
+          "domain": "input (USB-C VBUS, bench supply)",
+          "source": { "ref": "J_BENCH", "kind": "bench supply, 5 V at the USB-C connector" },
+          "checks": [
+            { "at": "D6", "pin": "2", "expect": "≈5.0 V" }
+          ],
+          "notes": "VBUS straight from J1. D7 (LESD5D5.0, 5 V TVS) protects it; D6 (B5819W) is the input diode."
+        },
+        {
+          "net": "VBUS",
+          "nominal": 4.7,
+          "domain": "after the input diode",
+          "source": { "ref": "D6", "kind": "Schottky diode, B5819W" },
+          "checks": [
+            { "at": "C15", "pin": "2", "expect": "4.5–4.9 V", "readsLowIf": "D6 or one of its joints is open" },
+            { "at": "U6", "pin": "4", "expect": "4.5–4.9 V (the charger's input)" }
+          ],
+          "notes": "Feeds the charger U6, the charge LED D3, Q1's gate and, through D4, +5V.",
+          "provenance": { "kind": "board + datasheet", "where": "B5819W forward curve (MDD Rev 2025A4); the drop depends on the load", "confidence": "derived" }
+        },
+        {
+          "net": "+5V",
+          "nominal": 4.41,
+          "domain": "system input (USB or battery)",
+          "source": { "ref": "D4", "kind": "Schottky diode from VBUS; Q1 from +BATT" },
+          "checks": [
+            { "at": "C5", "expect": "4.2–4.7 V", "readsLowIf": "D4 is open: the board then runs from the charger through Q1's body diode and +5V sits near 3.6–3.8 V" },
+            { "at": "U5", "pin": "4", "expect": "4.2–4.7 V (the buck's input)" }
+          ],
+          "notes": "Two Schottky drops below the connector. Q1 (DMG3415U, gate on VBUS) connects the battery when USB is absent; its body diode conducts from +BATT to +5V even when it is off.",
+          "provenance": { "kind": "board", "where": "D4, Q1 (gate on VBUS) and U5 pin 4 share this net", "confidence": "derived" }
+        },
+        {
+          "net": "+3V3",
+          "nominal": 3.315,
+          "domain": "from +5V",
+          "source": { "ref": "U5", "kind": "buck, SY8088 (adjustable)" },
+          "checks": [
+            { "at": "C6", "pin": "1", "expect": "3.2–3.4 V", "readsLowIf": "U5 has no input (pin 4), its enable (pin 1, pulled up by R1 from +5V) is low, or the rail is shorted" },
+            { "at": "U5", "pin": "5", "expect": "≈0.6 V (FB)" }
+          ],
+          "notes": "Set point: 0.6 V × (1 + R2 100 kΩ / R3 22.1 kΩ) = 3.315 V. The ESP32-C3 module, the sensors (U1 SHTC3, U2 ICM-42670-P) and the RGB LED run from it.",
+          "provenance": { "kind": "datasheet + divider", "where": "SY8088 VREF 0.588–0.612 V (Silergy AN_SY8088 Rev. 0.1); R2 / R3 as designed", "confidence": "documented" }
+        },
+        {
+          "net": "CHIP_PU",
+          "nominal": 3.315,
+          "domain": "ESP32-C3 enable",
+          "source": { "ref": "R8", "kind": "10 kΩ pull-up from +3V3, C10 (1 µF) delay" },
+          "checks": [
+            { "at": "U3", "pin": "8", "expect": "≈3.3 V (released from reset)", "readsLowIf": "something leaks it to ground (residue around C10, a leaky C10, SW1 stuck): below 0.75 × 3.3 V the ESP32-C3 stays in reset and draws almost nothing" }
+          ],
+          "notes": "A running ESP32-C3 draws tens of mA (82 mA listening on Wi-Fi, datasheet); held in reset, the supply current drops to a few hundred µA while every rail looks fine.",
+          "provenance": { "kind": "datasheet + board", "where": "ESP32-C3-MINI-1 datasheet v1.7 (EN pin 8, VIH 0.75 × VDD, RX 82 mA); R8 / C10 / SW1 on this net", "confidence": "documented" }
+        },
+        {
+          "net": "+BATT",
+          "domain": "battery (charger output)",
+          "source": { "ref": "U6", "kind": "linear Li-ion charger, MCP73831-2AC" },
+          "checks": [
+            { "at": "U6", "pin": "5", "expect": "≈0 V with no battery fitted (PROG follows the charge current)" }
+          ],
+          "notes": "Charge current = 1000 V / R9 (10 kΩ) = 100 mA. With no battery fitted nothing defines +BATT (the charger is in constant-voltage mode, Q1 is off): a meter reads it somewhere between the 4.2 V float and +5V. Measure it with a battery or a load on it.",
+          "provenance": { "kind": "datasheet", "where": "Microchip MCP73831/2 DS20001984G: VREG 4.168–4.232 V (-2), I_REG = 1000 V / R_PROG", "confidence": "documented" }
+        }
+      ],
+      "powerUp": [ "Net-(D6-Pad2)", "VBUS", "+5V", "+3V3", "CHIP_PU" ],
+      "notes": [
+        "Power path, worked out from the board (derived): USB-C → D6 → VBUS → D4 → +5V → U5 (buck) → +3V3 → R8 → CHIP_PU; VBUS also → U6 → +BATT. Without USB, Q1 connects +BATT to +5V.",
+        "Rails present but no current: the chip is in reset. A low +5V with a healthy VBUS: the power is coming from the battery side."
+      ]
+    },
+    {
+      "id": "rana-tadpole-v2",
+      "board": "official-boards/boards/demo-rana-tadpole-v2",
+      "title": "Rana Tadpole V2 (pocket controller, RP2040)",
+      "provenance": { "kind": "design files + datasheets", "where": "github.com/rana-sylvatica/rana-tadpole @ db1d5a5 (schematic LCSC codes) and the parts' datasheets (docs/calibration)", "confidence": "documented" },
+      "rails": [
+        {
+          "net": "AUX_USB_VBUS",
+          "nominal": 5,
+          "domain": "input (USB-C, bench supply)",
+          "source": { "ref": "J_BENCH", "kind": "bench supply, 5 V on USB-C VBUS" },
+          "checks": [
+            { "at": "C2", "pin": "2", "expect": "≈5.0 V" }
+          ],
+          "notes": "VBUS of the USB-C connector J4 (also on the console cable header J3). U5 / U6 (USBLC6-2P6) protect the USB data lines and sit on VBUS too."
+        },
+        {
+          "net": "Net-(D1-A)",
+          "nominal": 3.3,
+          "domain": "LDO output",
+          "source": { "ref": "U1", "kind": "LDO, XC6206P332MR (fixed 3.3 V; LCSC C5446 in the schematic)" },
+          "checks": [
+            { "at": "U1", "pin": "2", "expect": "3.2–3.4 V", "readsLowIf": "U1 has no input (pin 3), the logic rail behind D1 is shorted, or U1 is dead" },
+            { "at": "U1", "pin": "3", "expect": "≈5.0 V (input)" }
+          ],
+          "notes": "XC6206: 1 VSS, 2 VOUT, 3 VIN; no enable pin. It feeds the logic rail through the Schottky D1.",
+          "provenance": { "kind": "datasheet", "where": "Torex XC6206 ETR0305_004b: 3.234–3.366 V, 200 mA max", "confidence": "documented" }
+        },
+        {
+          "net": "3vDiode",
+          "nominal": 3.06,
+          "domain": "logic rail (USB or console)",
+          "source": { "ref": "D1", "kind": "Schottky diode from the LDO (B5819W, LCSC C8598)" },
+          "checks": [
+            { "at": "C9", "expect": "2.9–3.2 V", "readsLowIf": "D1 is open, or the LDO output is low" }
+          ],
+          "notes": "One Schottky drop below 3.3 V. The RP2040's IO, the button pull-ups and the 74LVC1G00 debounce latches run from it. On the console cable it comes from J3 pin 6 instead.",
+          "provenance": { "kind": "board + datasheet", "where": "B5819W forward curve (MDD Rev 2025A4); the drop depends on the load", "confidence": "derived" }
+        },
+        {
+          "net": "+1V1",
+          "nominal": 1.1,
+          "domain": "RP2040 core (DVDD)",
+          "source": { "ref": "U3", "kind": "RP2040 on-chip regulator (VREG_VIN pin 44 → VREG_VOUT pin 45)" },
+          "checks": [
+            { "at": "C4", "expect": "1.05–1.15 V", "readsLowIf": "a capacitor on the rail (C4, C5, C6) is shorted: the regulator then sits at its 100 mA limit and the chips feeding it warm up, while the shorted part stays cool. Find it with current injection (power off) or freeze spray" },
+            { "at": "U3", "pin": "44", "expect": "2.9–3.2 V (VREG_VIN, from the logic rail)" }
+          ],
+          "notes": "The RP2040 makes its own 1.1 V core supply; VREG_VOUT (45) is wired to DVDD (23, 50) on the board. A running RP2040 draws tens of mA here.",
+          "provenance": { "kind": "datasheet", "where": "RP2040 Datasheet (2021-06-07): VREG_VOUT 1.1 V, 100 mA max; DVDD 0.99–1.21 V", "confidence": "documented" }
+        }
+      ],
+      "powerUp": [ "AUX_USB_VBUS", "Net-(D1-A)", "3vDiode", "+1V1" ],
+      "notes": [
+        "Power path, worked out from the board (derived): USB-C → U1 (XC6206) → D1 → 3vDiode → RP2040 (IO, and its regulator → +1V1). D2 runs from 3vDiode back to VBUS for the console-cable case.",
+        "Buttons: each mouse switch (common on GND) has two contacts with 10 kΩ pull-ups (e.g. SW2: R40, R41) into a pair of 74LVC1G00 gates that debounce it. The NO line (pad 2) reads ≈0 V while the button is pressed and the logic rail when released; the NC line (pad 3) the other way round (Kailh CMI126603D08: 1 COM, 2 NO, 3 NC). A NO line that stays high when pressed: a cracked switch joint."
+      ]
+    },
+    {
+      "id": "rana-tadpole-v1",
+      "board": "official-boards/boards/demo-rana-tadpole-v1",
+      "title": "Rana Tadpole V1 (pocket controller, RP2040)",
+      "provenance": { "kind": "design files + datasheets", "where": "github.com/rana-sylvatica/rana-tadpole @ db1d5a5 (schematic LCSC codes) and the parts' datasheets (docs/calibration)", "confidence": "documented" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5,
+          "domain": "input (USB from the breakout board, bench supply)",
+          "source": { "ref": "J_BENCH", "kind": "bench supply, 5 V on +5V" },
+          "checks": [
+            { "at": "C2", "pin": "2", "expect": "≈5.0 V" }
+          ],
+          "notes": "V1 has no USB connector of its own: +5V comes over the flat cable U2 from the USB breakout board (and on header J3 for the console cable)."
+        },
+        {
+          "net": "Net-(D1-A)",
+          "nominal": 3.3,
+          "domain": "LDO output",
+          "source": { "ref": "U1", "kind": "LDO, XC6206P332MR (fixed 3.3 V; LCSC C5446)" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "3.2–3.4 V", "readsLowIf": "U1 has no input (pin 3), its output pin (2) isn't joined to the pad, or U1 is dead" },
+            { "at": "U1", "pin": "3", "expect": "≈5.0 V (input)" }
+          ],
+          "notes": "XC6206: 1 VSS, 2 VOUT, 3 VIN, no enable. Measure the output on D1's anode: it is the same copper as U1's output pad.",
+          "provenance": { "kind": "datasheet", "where": "Torex XC6206 ETR0305 rev. 004b: 3.234–3.366 V, 200 mA max", "confidence": "documented" }
+        },
+        {
+          "net": "3vDiode",
+          "nominal": 3.06,
+          "domain": "logic rail",
+          "source": { "ref": "D1", "kind": "Schottky diode from the LDO (B5819W, LCSC C8598)" },
+          "checks": [
+            { "at": "C9", "expect": "2.9–3.2 V", "readsLowIf": "D1 is open, or the LDO output is low" }
+          ],
+          "notes": "One Schottky drop below 3.3 V. The RP2040's IO and the flash U4 run from it; the buttons go straight to RP2040 pins and use its internal pull-ups (firmware-enabled, not simulated).",
+          "provenance": { "kind": "board + datasheet", "where": "B5819W forward curve (MDD Rev 2025A4); the drop depends on the load", "confidence": "derived" }
+        },
+        {
+          "net": "+1V1",
+          "nominal": 1.1,
+          "domain": "RP2040 core (DVDD)",
+          "source": { "ref": "U3", "kind": "RP2040 on-chip regulator (VREG_VIN pin 44 → VREG_VOUT pin 45)" },
+          "checks": [
+            { "at": "C4", "expect": "1.05–1.15 V", "readsLowIf": "the logic rail is low, or a capacitor on +1V1 is shorted" }
+          ],
+          "provenance": { "kind": "datasheet", "where": "RP2040 Datasheet (2021-06-07): VREG_VOUT 1.1 V, 100 mA max", "confidence": "documented" }
+        }
+      ],
+      "powerUp": [ "+5V", "Net-(D1-A)", "3vDiode", "+1V1" ],
+      "notes": [
+        "Power path, worked out from the board (derived): USB breakout → flat cable U2 → +5V → U1 (XC6206) → D1 → 3vDiode → RP2040 (IO, and its regulator → +1V1).",
+        "Dead and cold on USB, with +5V present: follow it through the regulator. A pin can be cut off from its pad while the part itself is fine."
+      ]
+    },
+    {
+      "id": "hr-solder-flux",
+      "board": "official-boards/boards/hr-solder-flux",
+      "title": "Solder and Flux",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with every LED lit (≈26 mA in all)", "readsLowIf": "the bench supply is off or current-limited, or something downstream draws far more" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "R1", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D1 through R1 (an open joint on either side of R1); ≈5 V with D1 dark: D1's own cathode joint is open" }
+          ],
+          "notes": "I = (5.00 − 2.00) V / 330 Ω ≈ 9.1 mA."
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.29,
+          "domain": "always on",
+          "source": { "ref": "R2", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.29 V (green LED, ≈8.2 mA)", "readsLowIf": "0 V: nothing reaches D2 through R2 (an open joint on either side of R2); ≈5 V with D2 dark: D2's own cathode joint is open" }
+          ],
+          "notes": "I = (5.00 − 2.29) V / 330 Ω ≈ 8.2 mA."
+        },
+        {
+          "net": "LED3_A",
+          "nominal": 2.19,
+          "domain": "always on",
+          "source": { "ref": "R3", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D3", "pin": "2", "expect": "≈2.19 V (yellow LED, ≈8.5 mA)", "readsLowIf": "0 V: nothing reaches D3 through R3 (an open joint on either side of R3); ≈5 V with D3 dark: D3's own cathode joint is open" }
+          ],
+          "notes": "I = (5.00 − 2.19) V / 330 Ω ≈ 8.5 mA."
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "Through-hole parts are soldered on the bottom side: a dull, grainy joint there can look fine from the top and still be open.",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook)."
+      ]
+    },
+    {
+      "id": "hr-heat-time",
+      "board": "official-boards/boards/hr-heat-time",
+      "title": "Heat and Time",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with every LED lit (≈17 mA in all)", "readsLowIf": "the bench supply is off or current-limited, or something downstream draws far more" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "R1", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D1 through R1 (an open joint on either side of R1); ≈5 V with D1 dark: D1's own cathode joint is open" }
+          ],
+          "notes": "I = (5.00 − 2.00) V / 330 Ω ≈ 9.1 mA."
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.29,
+          "domain": "always on",
+          "source": { "ref": "R2", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.29 V (green LED, ≈8.2 mA)", "readsLowIf": "0 V: nothing reaches D2 through R2 (an open joint on either side of R2); ≈5 V with D2 dark: D2's own cathode joint is open" }
+          ],
+          "notes": "I = (5.00 − 2.29) V / 330 Ω ≈ 8.2 mA."
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "Through-hole parts are soldered on the bottom side: a dull, grainy joint there can look fine from the top and still be open.",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook).",
+        "GND is a copper pour over the whole bottom side: a joint in it loses heat into the pour and needs more heat to solder than one on a thin track."
+      ]
+    },
+    {
+      "id": "hr-clean-inspect",
+      "board": "official-boards/boards/hr-clean-inspect",
+      "title": "Clean and Inspect",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with every LED lit (≈15 mA in all)", "readsLowIf": "the bench supply is off or current-limited, or something downstream draws far more" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "R1", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D1 through R1 (an open joint on either side of R1); ≈5 V with D1 dark: D1's own cathode joint is open" }
+          ],
+          "notes": "I = (5.00 − 2.00) V / 330 Ω ≈ 9.1 mA."
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 3.14,
+          "domain": "always on",
+          "source": { "ref": "R2", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈3.14 V (blue LED, ≈5.6 mA)", "readsLowIf": "≈0 V while the supply still delivers current: D2's two pins are shorted together; 0 V and no current: an open joint at R2" }
+          ],
+          "notes": "I = (5.00 − 3.14) V / 330 Ω ≈ 5.6 mA."
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "Through-hole parts are soldered on the bottom side: a dull, grainy joint there can look fine from the top and still be open.",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook)."
+      ]
+    },
+    {
+      "id": "hr-desoldering",
+      "board": "official-boards/boards/hr-desoldering",
+      "title": "Desoldering",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with both LEDs lit (≈17 mA in all)", "readsLowIf": "the bench supply is off or current-limited, or something downstream draws far more" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "R1", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D1 through R1" }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.29,
+          "domain": "always on",
+          "source": { "ref": "R2", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.29 V (green LED, ≈8.2 mA)", "readsLowIf": "0 V with +5V present at R2 pin 1: R2 is open (burned, or a lead not soldered); measure across R2 with the power off" }
+          ],
+          "notes": "I = (5.00 − 2.29) V / 330 Ω ≈ 8.2 mA."
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "Through-hole parts are soldered on the bottom side: a dull, grainy joint there can look fine from the top and still be open.",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook).",
+        "Every hole on this board is plated through (supported): a part's leads come free only when the solder is out of the barrel."
+      ]
+    },
+    {
+      "id": "hr-thermal-shunt",
+      "board": "official-boards/boards/hr-thermal-shunt",
+      "title": "Thermal Shunt",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator (SPICE, 2N3904 model) on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+3V",
+          "nominal": 3.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "3 V battery connector (2×AA)" },
+          "checks": [
+            { "at": "R2", "pin": "1", "expect": "≈2.8–3.0 V (the cells sag a little under the ≈23 mA load with SW1 pressed)", "readsLowIf": "the battery is flat or not connected" }
+          ]
+        },
+        {
+          "net": "BASE",
+          "domain": "while SW1 is pressed",
+          "source": { "ref": "R1", "kind": "1 kΩ base resistor" },
+          "checks": [
+            { "at": "R1", "pin": "2", "expect": "≈0.67 V pressed (one base–emitter diode drop)", "readsLowIf": "≈0 V: SW1 or R1 is open. Close to +3V instead: the base–emitter path is open (Q1's base or emitter lead not soldered)" }
+          ]
+        },
+        {
+          "net": "COLLECTOR",
+          "domain": "both LED cathodes, switched to GND by Q1",
+          "source": { "ref": "Q1", "kind": "2N3904 NPN transistor (TO-92)" },
+          "checks": [
+            { "at": "Q1", "pin": "3", "expect": "≈0.07 V pressed (Q1 fully on)", "readsLowIf": "it reads high instead: Q1 never switches on (no base current, or its collector lead is not soldered)" }
+          ],
+          "notes": "Pressed, each LED takes ≈10.6 mA through its 68 Ω resistor. Q1's pins: 1 emitter, 2 base, 3 collector."
+        }
+      ],
+      "powerUp": [ "+3V" ],
+      "notes": [
+        "Through-hole parts are soldered on the bottom side: a dull, grainy joint there can look fine from the top and still be open.",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook).",
+        "Q1 is heat-sensitive: its short TO-92 leads carry the iron's heat straight into the body."
+      ]
+    },
+    {
+      "id": "hr-skipping-pattern",
+      "board": "official-boards/boards/hr-skipping-pattern",
+      "title": "Skipping Pattern",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator (SPICE, 4116R-1-331 network model) on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with all four LEDs lit (≈36 mA in all)", "readsLowIf": "the bench supply is off or current-limited, or something downstream draws far more" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "RN1", "kind": "330 Ω resistor between RN1 pins 16 and 1" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D1 through RN1 (an open joint at RN1 pin 1 or 16)" }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "RN1", "kind": "330 Ω resistor between RN1 pins 15 and 2" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D2 through RN1 (an open joint at RN1 pin 2 or 15)" }
+          ]
+        },
+        {
+          "net": "LED3_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "RN1", "kind": "330 Ω resistor between RN1 pins 14 and 3" },
+          "checks": [
+            { "at": "D3", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D3 through RN1 (an open joint at RN1 pin 3 or 14)" }
+          ]
+        },
+        {
+          "net": "LED4_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "RN1", "kind": "330 Ω resistor between RN1 pins 13 and 4" },
+          "checks": [
+            { "at": "D4", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D4 through RN1 (an open joint at RN1 pin 4 or 13)" }
+          ]
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "RN1 is a DIP-16 network of eight isolated 330 Ω resistors: resistor n sits between pins n and 17 − n. Pins 5–12 are unused here.",
+        "Through-hole parts are soldered on the bottom side: a dull, grainy joint there can look fine from the top and still be open.",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook)."
+      ]
+    },
+    {
+      "id": "hr-conductor-repair",
+      "board": "official-boards/boards/hr-conductor-repair",
+      "title": "Conductor Repair",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with both LEDs lit (≈17 mA in all)", "readsLowIf": "the bench supply is off or current-limited, or something downstream draws far more" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "R1", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V at D1 with ≈5 V at R1 pin 2: the track between them is broken" }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.29,
+          "domain": "always on",
+          "source": { "ref": "R2", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.29 V (green LED, ≈8.2 mA)", "readsLowIf": "0 V: nothing reaches D2 through R2" }
+          ]
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "A nick or scratch across more than 20 % of a track still conducts, but carries less current: a high-reliability inspection rejects it until it is repaired (T.O. 00-25-259 12-6.1; NEETS Module 14 p. 3-31 said one tenth).",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook)."
+      ]
+    },
+    {
+      "id": "hr-conformal-coating",
+      "board": "official-boards/boards/hr-conformal-coating",
+      "title": "Conformal Coating",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with both LEDs lit (≈18 mA in all)", "readsLowIf": "the bench supply is off or current-limited, or something downstream draws far more" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "R1", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D1 through R1" }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.19,
+          "domain": "always on",
+          "source": { "ref": "R2", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.19 V (yellow LED, ≈8.5 mA)", "readsLowIf": "0 V: nothing reaches D2 through R2 (an open joint on either side of R2)" }
+          ]
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "The board carries a thin polyurethane conformal coating on both sides (per its drawing). Probe on bare test pads or pierce the coating; take it off a part's leads and pads before rework, and put the same type back afterwards (NEETS Module 14 pp. 3-2 – 3-6).",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook)."
+      ]
+    },
+    {
+      "id": "hr-esd",
+      "board": "official-boards/boards/hr-esd",
+      "title": "ESD",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator (SPICE, 2N7000 model, unverified typical values) on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V (≈9 mA with SW1 pressed)", "readsLowIf": "the bench supply is off or current-limited" }
+          ]
+        },
+        {
+          "net": "GATE",
+          "domain": "while SW1 is pressed",
+          "source": { "ref": "R1", "kind": "1 kΩ gate resistor, 100 kΩ pull-down R2" },
+          "checks": [
+            { "at": "Q1", "pin": "2", "expect": "≈4.95 V pressed, 0 V released", "readsLowIf": "near 0 V while pressed: the gate leaks to the source (a ruptured gate oxide, e.g. from static) or SW1 / R1 is open" }
+          ]
+        },
+        {
+          "net": "DRAIN",
+          "domain": "D1's cathode, switched to GND by Q1",
+          "source": { "ref": "Q1", "kind": "2N7000 N-MOSFET (TO-92)" },
+          "checks": [
+            { "at": "Q1", "pin": "3", "expect": "≈0.03 V pressed (Q1 on, D1 lit at ≈9 mA)", "readsLowIf": "it reads high instead: Q1 is not switching on (missing, a lead not soldered, or a damaged gate)" }
+          ],
+          "notes": "Q1's pins: 1 source, 2 gate, 3 drain."
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "Q1 is a MOS device: static from an ungrounded hand (thousands of volts in dry air) can rupture its gate from about 35 V (NEETS Module 14 p. 3-39). Wear a grounded wrist strap when fitting it.",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook)."
+      ]
+    },
+    {
+      "id": "hr-pad-repair",
+      "board": "official-boards/boards/hr-pad-repair",
+      "title": "Pad Repair",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with both LEDs lit (≈17 mA in all)", "readsLowIf": "the bench supply is off or current-limited" }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.29,
+          "domain": "always on",
+          "source": { "ref": "R2", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.29 V (green LED, ≈8.2 mA)", "readsLowIf": "0 V: R2's lead is not connected to the track (a lifted or missing pad, or an unsoldered lead)" }
+          ]
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "A lifted pad is replaced, not bypassed: a new pad epoxied on, an eyelet set through it, lap-soldered to the run (NEETS Module 14 p. 3-33).",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook)."
+      ]
+    },
+    {
+      "id": "hr-turret",
+      "board": "official-boards/boards/hr-turret",
+      "title": "Turret Terminals",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with both LEDs lit (≈17.3 mA in all)", "readsLowIf": "the bench supply is off or current-limited" },
+            { "at": "E2", "pin": "1", "expect": "≈5.00 V once its wire from E1 is soldered at both ends", "readsLowIf": "0 V (floating): a wire end on the way is not soldered; a formed but unsoldered end does not conduct" },
+            { "at": "E3", "pin": "1", "expect": "≈5.00 V once its wire from E2 is soldered at both ends", "readsLowIf": "0 V (floating): a wire end on the way is not soldered; a formed but unsoldered end does not conduct" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.00,
+          "domain": "always on",
+          "source": { "ref": "R1", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: no supply at E2 (its wire is missing or unsoldered)" }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.29,
+          "domain": "always on",
+          "source": { "ref": "R2", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.29 V (green LED, ≈8.2 mA)", "readsLowIf": "0 V: no supply at E3 (its wire is missing or unsoldered)" }
+          ]
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "E2 carries two wires (from E1, on to E3): place both before soldering it.",
+        "On a turret the wire wraps 180° round the post without overlapping itself, and the end is cut flush (T.O. 08-6.5).",
+        "Wire workmanship after T.O. 00-25-259 (2M manual, Distribution A): thermal strippers, tinned ends, one wire diameter of insulation clearance (at most two), soldered with fresh solder and cleaned."
+      ]
+    },
+    {
+      "id": "hr-hook-tab",
+      "board": "official-boards/boards/hr-hook-tab",
+      "title": "Hook and Pierced Tab",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with both LEDs lit (≈14.1 mA in all)", "readsLowIf": "the bench supply is off or current-limited" },
+            { "at": "E2", "pin": "1", "expect": "≈5.00 V once its wire from E1 is soldered at both ends", "readsLowIf": "0 V (floating): a wire end on the way is not soldered; a formed but unsoldered end does not conduct" },
+            { "at": "E3", "pin": "1", "expect": "≈5.00 V once its wire from E1 is soldered at both ends", "readsLowIf": "0 V (floating): a wire end on the way is not soldered; a formed but unsoldered end does not conduct" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.19,
+          "domain": "always on",
+          "source": { "ref": "R1", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.19 V (yellow LED, ≈8.5 mA)", "readsLowIf": "0 V: no supply at E2 (its wire is missing or unsoldered)" }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 3.14,
+          "domain": "always on",
+          "source": { "ref": "R2", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈3.14 V (blue LED, ≈5.6 mA)", "readsLowIf": "0 V: no supply at E3 (its wire is missing or unsoldered)" }
+          ]
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "E1 is a hook carrying two wires; the wires sit inside the hook's 180° arc (T.O. 08-6.6).",
+        "On the pierced tabs E2 and E3 the wire passes through the eye: 180° is the target, 90° the least (T.O. 08-6.7).",
+        "Wire workmanship after T.O. 00-25-259 (2M manual, Distribution A): thermal strippers, tinned ends, one wire diameter of insulation clearance (at most two), soldered with fresh solder and cleaned."
+      ]
+    },
+    {
+      "id": "hr-solder-cup",
+      "board": "official-boards/boards/hr-solder-cup",
+      "title": "Solder Cups",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with both LEDs lit (≈17.3 mA in all)", "readsLowIf": "the bench supply is off or current-limited" },
+            { "at": "E2", "pin": "1", "expect": "≈5.00 V once its wire from E1 is soldered at both ends", "readsLowIf": "0 V (floating): a wire end on the way is not soldered; a formed but unsoldered end does not conduct" },
+            { "at": "E3", "pin": "1", "expect": "≈5.00 V once its wire from E1 is soldered at both ends", "readsLowIf": "0 V (floating): a wire end on the way is not soldered; a formed but unsoldered end does not conduct" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.29,
+          "domain": "always on",
+          "source": { "ref": "R1", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.29 V (green LED, ≈8.2 mA)", "readsLowIf": "0 V: no supply at E2 (its wire is missing or unsoldered)" }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.00,
+          "domain": "always on",
+          "source": { "ref": "R2", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: no supply at E3 (its wire is missing or unsoldered)" }
+          ]
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "E2 and E3 are solder cups: the wire goes in to the full depth, and the cup is filled at least 75 % (T.O. 09-6.1).",
+        "Strip length = cup depth + one wire diameter, so the insulation sits clear of the solder fillet.",
+        "Wire workmanship after T.O. 00-25-259 (2M manual, Distribution A): thermal strippers, tinned ends, one wire diameter of insulation clearance (at most two), soldered with fresh solder and cleaned."
+      ]
+    },
+    {
+      "id": "hr-clinched-leads",
+      "board": "official-boards/boards/hr-clinched-leads",
+      "title": "Clinched Leads",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with both LEDs lit (≈17 mA in all)", "readsLowIf": "the bench supply is off or current-limited" }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.29,
+          "domain": "always on",
+          "source": { "ref": "R2", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.29 V (green LED, ≈8.2 mA)", "readsLowIf": "0 V: nothing comes through R2 (burned open, or a lead not soldered)" }
+          ]
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "The resistors' runs are on the bottom (a via brings +5V down from the bus); their leads are fully clinched along those runs, one pad diameter long (T.O. 00-25-259 07-6.18).",
+        "A clinched lead is freed before its hole is cleared: wick the surface solder, break the sweat joint by turning the lead 15°, straighten it (07-5.4).",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook)."
+      ]
+    },
+    {
+      "id": "hr-laminate",
+      "board": "official-boards/boards/hr-laminate",
+      "title": "Burned Laminate",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with both LEDs lit (≈17 mA in all)", "readsLowIf": "the bench supply is off or current-limited" }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.29,
+          "domain": "always on",
+          "source": { "ref": "R2", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.29 V (green LED, ≈8.2 mA)", "readsLowIf": "0 V or a faint glow: R2 is open and only charred laminate under it still conducts" }
+          ]
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "Charred laminate conducts: R2 measured in circuit over a burn reads below 330 Ω. A surface patch removes the char (T.O. 00-25-259 11-5.2).",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook)."
+      ]
+    },
+    {
+      "id": "hr-to-package",
+      "board": "official-boards/boards/hr-to-package",
+      "title": "TO Packages",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator (SPICE, 2N2219A model) on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+3V",
+          "nominal": 3.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "3 V battery connector (2×AA)" },
+          "checks": [
+            { "at": "R2", "pin": "1", "expect": "≈2.8–3.0 V (the cells sag a little under the ≈23 mA load with SW1 pressed)", "readsLowIf": "the battery is flat or not connected" }
+          ]
+        },
+        {
+          "net": "BASE",
+          "domain": "while SW1 is pressed",
+          "source": { "ref": "R1", "kind": "1 kΩ base resistor" },
+          "checks": [
+            { "at": "R1", "pin": "2", "expect": "≈0.67 V pressed (one base–emitter diode drop)", "readsLowIf": "≈0 V: SW1 or R1 is open. Close to +3V instead: the base–emitter path is open (Q1's base or emitter lead not soldered)" }
+          ]
+        },
+        {
+          "net": "COLLECTOR",
+          "domain": "both LED cathodes, switched to GND by Q1",
+          "source": { "ref": "Q1", "kind": "2N3904 NPN transistor (TO-92)" },
+          "checks": [
+            { "at": "Q1", "pin": "3", "expect": "≈0.07 V pressed (Q1 fully on)", "readsLowIf": "it reads high instead: Q1 never switches on (no base current, or its collector lead is not soldered)" }
+          ],
+          "notes": "Pressed, each LED takes ≈10.6 mA through its 68 Ω resistor. Q1's pins: 1 emitter, 2 base, 3 collector."
+        }
+      ],
+      "powerUp": [ "+3V" ],
+      "notes": [
+        "Through-hole parts are soldered on the bottom side: a dull, grainy joint there can look fine from the top and still be open.",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook).",
+        "Q1 is a 2N2219A in a TO-39 metal can (pins 1 emitter, 2 base, 3 collector), mounted on a spacer: a replacement goes in the same way (NEETS Module 14 p. 3-27)."
+      ]
+    },
+    {
+      "id": "hr-flat-pack",
+      "board": "official-boards/boards/hr-flat-pack",
+      "title": "Flat Packs",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator (SPICE) on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with all four LEDs lit (≈36 mA in all)", "readsLowIf": "the bench supply is off or current-limited" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "FP1", "kind": "330 Ω resistor between FP1 pins 10 and 1" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D1 through FP1 (a burnt network, or lead 1 or 10 not soldered to its land)" }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "FP1", "kind": "330 Ω resistor between FP1 pins 9 and 2" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D2 through FP1 (a burnt network, or lead 2 or 9 not soldered to its land)" }
+          ]
+        },
+        {
+          "net": "LED3_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "FP1", "kind": "330 Ω resistor between FP1 pins 8 and 3" },
+          "checks": [
+            { "at": "D3", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D3 through FP1 (a burnt network, or lead 3 or 8 not soldered to its land)" }
+          ]
+        },
+        {
+          "net": "LED4_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "FP1", "kind": "330 Ω resistor between FP1 pins 7 and 4" },
+          "checks": [
+            { "at": "D4", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D4 through FP1 (a burnt network, or lead 4 or 7 not soldered to its land)" }
+          ]
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "FP1 is a generic 10-lead flat-pack network (5 × 330 Ω isolated, resistor n between pins n and 11 − n; pins 5 and 6 unused), lap-soldered on top-side lands at a 0.050 in pitch.",
+        "Flat packs come off lead by lead: each lead lifted only when its solder is completely molten (T.O. 00-25-259 18-5.4.3); a replacement's leads are formed and cut to 50–80 % of the land (18-6.6).",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F), as in NEETS Module 14 (public-domain US Navy textbook)."
+      ]
+    },
+    {
+      "id": "hr-final-practical",
+      "board": "official-boards/boards/hr-final-practical",
+      "title": "Final Practical",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator (SPICE, 4116R-1-331 network model) on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with all five LEDs lit (≈44 mA in all)", "readsLowIf": "the bench supply is off or current-limited" },
+            { "at": "E2", "pin": "1", "expect": "≈5.00 V once the wire from E1 is soldered at both ends (feeds RN1 pins 16 and 15)", "readsLowIf": "0 V (floating): the wire to E2 is missing or an end is not soldered" },
+            { "at": "E3", "pin": "1", "expect": "≈5.00 V once the wire from E1 is soldered at both ends (feeds RN1 pins 14 and 13)", "readsLowIf": "0 V (floating): the wire to E3 is missing or an end is not soldered" },
+            { "at": "E4", "pin": "1", "expect": "≈5.00 V once the wire from E2 is soldered at both ends (feeds R5 on the bottom)", "readsLowIf": "0 V (floating): the wire from E2 to the cup is missing, or an end is not soldered" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "RN1", "kind": "330 Ω resistor between RN1 pins 16 and 1" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D1 through RN1 (a burnt network, or an open joint at RN1 pin 1 or 16)" }
+          ]
+        },
+        {
+          "net": "LED2_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "RN1", "kind": "330 Ω resistor between RN1 pins 15 and 2" },
+          "checks": [
+            { "at": "D2", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D2 through RN1 (a burnt network, or an open joint at RN1 pin 2 or 15)" }
+          ]
+        },
+        {
+          "net": "LED3_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "RN1", "kind": "330 Ω resistor between RN1 pins 14 and 3" },
+          "checks": [
+            { "at": "D3", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D3 through RN1 (a burnt network, or an open joint at RN1 pin 3 or 14)" }
+          ]
+        },
+        {
+          "net": "LED4_A",
+          "nominal": 2.0,
+          "domain": "always on",
+          "source": { "ref": "RN1", "kind": "330 Ω resistor between RN1 pins 13 and 4" },
+          "checks": [
+            { "at": "D4", "pin": "2", "expect": "≈2.00 V (red LED, ≈9.1 mA)", "readsLowIf": "0 V: nothing reaches D4 through RN1 (a burnt network, or an open joint at RN1 pin 4 or 13)" }
+          ]
+        },
+        {
+          "net": "LED5_A",
+          "nominal": 2.29,
+          "domain": "always on",
+          "source": { "ref": "R5", "kind": "330 Ω series resistor, full-clinched on the bottom" },
+          "checks": [
+            { "at": "D5", "pin": "2", "expect": "≈2.29 V (green LED, ≈8.2 mA)", "readsLowIf": "0 V or a faint glow: R5 is open and only the charred laminate under it still conducts" }
+          ]
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "R5 feeds the power indicator D5 from solder cup E4 (a bottom-side run); its leads are full-clinched along their bottom runs, and a burn under its body conducts until it is excavated (T.O. 00-25-259 07-6.18, 11-5.2).",
+        "+5V reaches the DIP through two hook-up wires from turret E1 (a double wire): to hook E2 for pins 16 and 15, to pierced tab E3 for pins 14 and 13; a third wire goes on from hook E2 to solder cup E4 for R5, as in the 2M practical (Appendix C).",
+        "RN1 is a DIP-16 network of eight isolated 330 Ω resistors: resistor n sits between pins n and 17 − n. Pins 5–12 are unused here.",
+        "The card is conformally coated and its drawing is missing: identify the coating by test before removing any (T.O. 00-25-259 06-5.2).",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F)."
+      ]
+    },
+    {
+      "id": "hr-coating-id",
+      "board": "official-boards/boards/hr-coating-id",
+      "title": "Coating Identification",
+      "provenance": { "kind": "board design + simulator", "where": "part values from the board; readings from DEADBOARD's simulator on the working board", "confidence": "derived" },
+      "rails": [
+        {
+          "net": "+5V",
+          "nominal": 5.0,
+          "domain": "always on",
+          "source": { "ref": "J1", "kind": "5 V DC input header" },
+          "checks": [
+            { "at": "J1", "pin": "1", "expect": "≈5.00 V with both LEDs lit (≈17 mA in all)", "readsLowIf": "the bench supply is off or current-limited" }
+          ]
+        },
+        {
+          "net": "LED1_A",
+          "nominal": 2.29,
+          "domain": "always on",
+          "source": { "ref": "R1", "kind": "330 Ω series resistor" },
+          "checks": [
+            { "at": "D1", "pin": "2", "expect": "≈2.29 V (green LED, ≈8.2 mA)", "readsLowIf": "0 V: nothing reaches D1 through R1 (an open joint on either side of R1)" }
+          ]
+        }
+      ],
+      "powerUp": [ "+5V" ],
+      "notes": [
+        "The board is conformally coated and its drawing is missing: identify the coating by test before removing any (T.O. 00-25-259 06-5.2).",
+        "Soldered with 63/37 tin-lead (melts at 183 °C, 361 °F)."
+      ]
+    }
+  ]
+}

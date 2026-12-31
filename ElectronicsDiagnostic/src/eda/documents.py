@@ -132,9 +132,16 @@ def _extract_pdf(path: Path) -> Tuple[str, bool, List[Tuple[int, str]]]:
     Detects scanned PDFs by checking the text-per-page ratio.
     """
     pages: List[Tuple[int, str]] = []
+    # v1.1.15 (round-10): a password-protected PDF is refused with a
+    # PRECISE reason, not a generic extraction failure (round-10 audit).
     try:
         import fitz  # PyMuPDF
         doc = fitz.open(str(path))
+        if doc.needs_pass or doc.is_encrypted:
+            doc.close()
+            raise RuntimeError(
+                "the PDF is password-protected/encrypted — remove the "
+                "password and re-export, then import again")
         scanned = True
         total_chars = 0
         for i, page in enumerate(doc, start=1):
@@ -157,6 +164,10 @@ def _extract_pdf(path: Path) -> Tuple[str, bool, List[Tuple[int, str]]]:
     try:
         from pypdf import PdfReader
         reader = PdfReader(str(path))
+        if getattr(reader, "is_encrypted", False):
+            raise RuntimeError(
+                "the PDF is password-protected/encrypted — remove the "
+                "password and re-export, then import again")
         scanned = True
         total_chars = 0
         for i, page in enumerate(reader.pages, start=1):
@@ -176,6 +187,35 @@ def _extract_pdf(path: Path) -> Tuple[str, bool, List[Tuple[int, str]]]:
         return text, scanned, pages
     except Exception as e:
         raise RuntimeError(f"PDF extraction failed: {e}")
+
+
+def _ocr_pdf_pages(path: Path, pages: List[Tuple[int, str]], settings: Dict) -> Tuple[List[Tuple[int, str]], List[int]]:
+    """OCR only pages without useful text; keep the PDF's physical page numbers."""
+    import subprocess
+    import fitz
+
+    executable = shutil.which("tesseract")
+    if not executable:
+        raise RuntimeError("Tesseract is not installed or missing from PATH")
+    language = str(settings.get("ocr_language", "eng"))
+    limit = max(1, min(100, int(settings.get("ocr_max_pages", 20))))
+    result = list(pages)
+    recognized = []
+    with fitz.open(str(path)) as doc:
+        pending = [(i, p) for i, (p, text) in enumerate(pages) if len(text.strip()) < 20]
+        for i, p in pending[:limit]:
+            page = doc[p - 1]
+            scale = min(2.5, 2400 / max(page.rect.width, page.rect.height, 1))
+            png = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False).tobytes("png")
+            run = subprocess.run([executable, "stdin", "stdout", "-l", language],
+                                 input=png, capture_output=True, timeout=20, check=False)
+            text = run.stdout.decode("utf-8", errors="replace").strip()
+            if run.returncode:
+                raise RuntimeError(run.stderr.decode("utf-8", errors="replace").strip()[:300])
+            if len(text) > len(pages[i][1].strip()):
+                result[i] = (p, text)
+                recognized.append(p)
+    return result, recognized
 
 
 def _extract_text(path: Path) -> str:
@@ -241,14 +281,20 @@ def _stored_name(path: Path, sha: str) -> Path:
 
 
 def import_file(path: Path, session_id: Optional[int] = None,
-                requested_by: str = "") -> ImportResult:
-    """Import a single explicitly-submitted file. Never scans folders."""
+                requested_by: str = "", progress=None) -> ImportResult:
+    """Import a single explicitly-submitted file. Never scans folders.
+
+    v1.1.15 (round-10): ``progress`` — an optional tracked job
+    (eda.jobs.Job). Stages tick it and it is checked BEFORE anything is
+    written: a cancelled import leaves NO row and NO stored copy."""
     path = Path(path).expanduser().resolve()
     if not path.exists():
         return ImportResult(
             doc_id=0, file_name=str(path), file_type="unknown", sha256="",
             size_bytes=0, status=FAILED, meta={}, message="File not found.",
         )
+    if progress is not None:
+        progress.tick(5.0, f"checking {path.name}")
     sha = sha256_of(path)
     size = path.stat().st_size
     # Duplicate detection by SHA-256: if already in library, link to session.
@@ -273,6 +319,8 @@ def import_file(path: Path, session_id: Optional[int] = None,
 
     ftype = detect_file_type(path)
     stored = _stored_name(path, sha)
+    if progress is not None:
+        progress.check_cancel()     # still nothing written — cheap abort
     shutil.copy2(path, stored)
 
     meta: Dict = {"requested_by": requested_by, "original_ext": path.suffix}
@@ -282,24 +330,61 @@ def import_file(path: Path, session_id: Optional[int] = None,
 
     if ftype == "pdf":
         try:
-            text, scanned, pages = _extract_pdf(stored)
+            if progress is not None:
+                progress.tick(30.0, f"extracting text from {path.name}")
+            _, scanned, pages = _extract_pdf(stored)
+            if progress is not None:
+                progress.tick(60.0, f"extracted {len(pages)} pages")
+            # v1.1.15 (round-10): a mostly-Persian PDF is REJECTED at
+            # import — the English-only study extractors would otherwise
+            # import a document whose notes/quiz cannot be trusted. The
+            # document row is NOT created and the copy is removed.
+            from .conversation import has_persian
+            _fa = [p for p, t in pages if has_persian(t or "")]
+            if pages and len(_fa) / len(pages) >= 0.5:
+                try:
+                    stored.unlink()
+                except OSError:
+                    pass
+                raise RuntimeError(
+                    f"Persian-language PDFs are not supported in this "
+                    f"version — {len(_fa)}/{len(pages)} pages are in "
+                    f"Persian. The file was NOT imported; no notes or "
+                    f"quiz can be built from it.")
+            settings = config.load_settings().get("documents", {})
             meta["scanned"] = scanned
             meta["pages"] = len(pages)
-            status = EXTRACTED if (text.strip() and not scanned) else (
-                PARTIALLY if text.strip() else STORED
-            )
-            if scanned:
-                meta["ocr_recommended"] = True
-                message = (
-                    "PDF appears to be scanned or image-only. Selectable text "
-                    "extraction yielded little or no content. Local OCR is "
-                    "available as an optional capability; enable it in "
-                    "settings.documents.ocr_enabled to extract text."
-                )
-                status = PARTIALLY if text.strip() else STORED
-            else:
-                message = f"Extracted {len(pages)} pages of selectable text."
+            ocr_error = ""
+            if settings.get("ocr_enabled") and any(len(t.strip()) < 20 for _, t in pages):
+                if progress is not None:
+                    progress.tick(75.0, "OCR on pages without text")
+                try:
+                    pages, recognized = _ocr_pdf_pages(stored, pages, settings)
+                    meta["ocr_pages"] = recognized
+                except Exception as exc:
+                    ocr_error = f" OCR unavailable: {exc}"
+            meta["pages_without_text"] = [p for p, t in pages if len(t.strip()) < 20]
+            text = "\n".join(f"\x0cPAGE:{p}\x0c{t}" for p, t in pages if t.strip())
+            status = ((PARTIALLY if meta["pages_without_text"] else EXTRACTED)
+                      if text else STORED)
+            message = f"Extracted text from {sum(bool(t.strip()) for _, t in pages)}/{len(pages)} pages."
+            if meta.get("ocr_pages"):
+                message += " OCR text may contain recognition errors; verify against the original."
+            if meta["pages_without_text"] or scanned:
+                meta["ocr_recommended"] = bool(meta["pages_without_text"])
+                if not settings.get("ocr_enabled"):
+                    message += " For scanned pages, install Tesseract and enable documents.ocr_enabled before import."
+            message += ocr_error
         except Exception as e:
+            from . import jobs as JOBS
+            if isinstance(e, JOBS.JobCancelled):
+                # cancelled mid-extraction: remove the stored copy — an
+                # abandoned import writes NOTHING (no row, no file)
+                try:
+                    stored.unlink()
+                except OSError:
+                    pass
+                raise
             status = FAILED
             message = str(e)
     elif ftype == "text":
@@ -336,38 +421,69 @@ def import_file(path: Path, session_id: Optional[int] = None,
             status = STORED
             message = "Unknown file type; stored without extraction."
 
-    # Insert document row.
-    cur = database.execute(
-        """INSERT INTO documents(
-            session_id, original_path, stored_path, file_name, file_type,
-            sha256, size_bytes, status, meta, imported_at
-        ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
-        (
-            session_id, str(path), str(stored), path.name, ftype, sha, size,
-            status, __import__("json").dumps(meta, ensure_ascii=False),
-            database.now_iso(),
-        ),
-    )
-    doc_id = int(cur.lastrowid)
+    # v1.1.15 (round-10): a tracked import checks cancel right BEFORE the
+    # transaction — an abandoned import writes NOTHING (no row, no
+    # orphaned copy); the success path below is only reached afterwards.
+    if progress is not None:
+        try:
+            progress.tick(95.0, "writing the document record")
+        except BaseException:
+            try:
+                stored.unlink()
+            except OSError:
+                pass
+            raise
 
-    # Chunk and index text (only if we got any).
-    if text.strip():
-        max_chars = config.load_settings().get("documents", {}).get(
-            "max_extract_chars", 200_000
-        )
-        text = text[:max_chars]
-        for seq, (chunk, page) in enumerate(chunk_text(text)):
-            database.execute(
-                "INSERT INTO document_chunks(document_id, seq, page, text) VALUES(?,?,?,?)",
-                (doc_id, seq, page, chunk),
+    # v1.1.15 (round-10): the document row, ALL its chunks, the FTS
+    # sync (via triggers) and the timeline entries are ONE transaction —
+    # a crash mid-import can no longer leave a half-indexed document
+    # that looks saved. The success message below is only reached after
+    # the whole group commits.
+    try:
+        with database.transaction():
+            # Insert document row.
+            cur = database.execute(
+                """INSERT INTO documents(
+                    session_id, original_path, stored_path, file_name, file_type,
+                    sha256, size_bytes, status, meta, imported_at
+                ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    session_id, str(path), str(stored), path.name, ftype, sha, size,
+                    status, __import__("json").dumps(meta, ensure_ascii=False),
+                    database.now_iso(),
+                ),
             )
+            doc_id = int(cur.lastrowid)
 
-    if session_id:
-        database.add_timeline(
-            session_id, "document",
-            f"Imported {path.name} ({ftype}, {status})",
+            # Chunk and index text (only if we got any).
+            if text.strip():
+                max_chars = config.load_settings().get("documents", {}).get(
+                    "max_extract_chars", 200_000
+                )
+                text = text[:max_chars]
+                for seq, (chunk, page) in enumerate(chunk_text(text)):
+                    database.execute(
+                        "INSERT INTO document_chunks(document_id, seq, page, text) VALUES(?,?,?,?)",
+                        (doc_id, seq, page, chunk),
+                    )
+
+            if session_id:
+                database.add_timeline(
+                    session_id, "document",
+                    f"Imported {path.name} ({ftype}, {status})",
+                )
+                database.touch_session(session_id)
+    except Exception as exc:
+        # the copy in Documents/ is orphaned without its row — remove it
+        try:
+            stored.unlink()
+        except OSError:
+            pass
+        return ImportResult(
+            doc_id=0, file_name=path.name, file_type=ftype, sha256=sha,
+            size_bytes=size, status=FAILED, meta={},
+            message=f"Import failed, nothing was saved: {exc}",
         )
-        database.touch_session(session_id)
 
     return ImportResult(
         doc_id=doc_id, file_name=path.name, file_type=ftype, sha256=sha,

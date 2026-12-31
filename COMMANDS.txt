@@ -1,0 +1,190 @@
+╔══════════════════════════════════════════════════════════════════════════╗
+║                 KEYBOARD CASE ANALYSIS — QUICK COMMANDS                 ║
+╚══════════════════════════════════════════════════════════════════════════╝
+
+
+LAUNCH EDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+cd ElectronicsDiagnostic
+python -m eda
+
+Then press 'a' to open the Analysis screen (or Tab to navigate)
+
+
+READ DOCUMENTATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# In any text editor:
+cat /mnt/data/START_HERE.txt
+cat /mnt/data/CASE_ANALYSIS_README.md
+cat /mnt/data/QUICK_REFERENCE.md
+
+# Or open in your preferred editor:
+code /mnt/data/CASE_ANALYSIS_README.md
+vim /mnt/data/QUICK_REFERENCE.md
+gedit /mnt/data/VISUAL_DEMO.md
+
+
+PRINT QUICK REFERENCE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# Print the quick reference card (then laminate it):
+lpr /mnt/data/QUICK_REFERENCE.md
+
+# Or open in browser for printing:
+firefox /mnt/data/QUICK_REFERENCE.md
+chrome /mnt/data/QUICK_REFERENCE.md
+
+
+VIEW DOCUMENTATION STRUCTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ls -lh /mnt/data/*.md /mnt/data/*.txt
+
+# Count total documentation:
+wc -l /mnt/data/*.md /mnt/data/START_HERE.txt
+
+
+VERIFY CODE CHANGES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# View new module:
+cat /mnt/data/ElectronicsDiagnostic/src/eda/case_analysis_keyboard_tui.py | head -50
+
+# Check modifications:
+wc -l /mnt/data/ElectronicsDiagnostic/src/eda/case_analysis_keyboard_tui.py
+wc -l /mnt/data/ElectronicsDiagnostic/src/eda/tui.py
+wc -l /mnt/data/ElectronicsDiagnostic/src/eda/registry.py
+
+
+KEYBOARD SHORTCUTS (From Inside EDS)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+a              Launch Analysis screen
+Tab            Next section
+Shift+Tab      Previous section
+↑ ↓ ← →        Navigate
+Enter          Analyze / Execute
+Ctrl+C         Clear / Go back
+Esc            Return to menu
+q              Quit
+
+
+WORKFLOW IN 30 SECONDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. cd ElectronicsDiagnostic && python -m eda
+2. Press 'a'
+3. Type: "Device won't boot, VIN=20V, 5V=0V"
+4. Press Enter
+5. Tab through results
+6. Press Esc to return
+
+
+FIND INFORMATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+grep -i "keyboard" /mnt/data/*.md
+grep -i "example" /mnt/data/CASE_ANALYSIS_KEYBOARD_GUIDE.md
+grep -i "troubleshoot" /mnt/data/CASE_ANALYSIS_README.md
+
+
+DOCUMENTATION QUICK LINKS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+START HERE:
+  /mnt/data/START_HERE.txt ............... Navigation guide
+  /mnt/data/CASE_ANALYSIS_README.md ..... Quick start + tips
+
+LEARN MORE:
+  /mnt/data/CASE_ANALYSIS_KEYBOARD_GUIDE.md .. Detailed workflows
+  /mnt/data/VISUAL_DEMO.md ..................... Interface layouts
+  /mnt/data/QUICK_REFERENCE.md ................ Keyboard reference
+
+TECHNICAL:
+  /mnt/data/INTEGRATION_SUMMARY.md ........... Code + architecture
+  /mnt/data/INDEX.md ......................... Documentation index
+  /mnt/data/COMPLETION_SUMMARY.md ........... What was delivered
+
+
+PRINT-FRIENDLY VERSION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# Save QUICK_REFERENCE.md as PDF and print:
+# (Using system print dialog or PDF converter)
+
+# Or convert with pandoc:
+pandoc -o QUICK_REFERENCE.pdf /mnt/data/QUICK_REFERENCE.md
+
+
+ENVIRONMENT INFO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+cd /mnt/data/ElectronicsDiagnostic
+python --version
+ls -la src/eda/ | head -20
+
+
+TESTING & VERIFICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# Check if all source files exist:
+test -f /mnt/data/ElectronicsDiagnostic/src/eda/case_analysis_keyboard_tui.py && echo "✓ Found" || echo "✗ Not found"
+test -f /mnt/data/ElectronicsDiagnostic/src/eda/tui.py && echo "✓ Found" || echo "✗ Not found"
+test -f /mnt/data/ElectronicsDiagnostic/src/eda/registry.py && echo "✓ Found" || echo "✗ Not found"
+
+# Check if all documentation exists:
+test -f /mnt/data/START_HERE.txt && echo "✓ START_HERE.txt" || echo "✗ Missing"
+test -f /mnt/data/CASE_ANALYSIS_README.md && echo "✓ CASE_ANALYSIS_README.md" || echo "✗ Missing"
+test -f /mnt/data/QUICK_REFERENCE.md && echo "✓ QUICK_REFERENCE.md" || echo "✗ Missing"
+
+
+TROUBLESHOOTING COMMANDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# If EDS won't launch:
+cd /mnt/data/ElectronicsDiagnostic
+python -c "import eda; print('EDS module OK')"
+
+# Check Python version (must be 3.10+):
+python --version
+
+# Check if case_analysis_keyboard_tui imports correctly:
+cd /mnt/data/ElectronicsDiagnostic
+python -c "from src.eda import case_analysis_keyboard_tui; print('Module loaded')"
+
+# View error logs:
+tail -50 /var/log/eda.log  # (if logging enabled)
+
+
+MORE INFORMATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Need help navigating documentation?
+  → Read INDEX.md
+
+Need keyboard shortcuts?
+  → Read QUICK_REFERENCE.md or press '?' inside EDS
+
+Need to see the interface?
+  → Read VISUAL_DEMO.md
+
+Need technical details?
+  → Read INTEGRATION_SUMMARY.md
+
+Need examples?
+  → Read CASE_ANALYSIS_KEYBOARD_GUIDE.md
+
+Need to get started?
+  → Read CASE_ANALYSIS_README.md
+
+
+═══════════════════════════════════════════════════════════════════════════
+
+For detailed information about all these commands and options,
+read the documentation files at /mnt/data/
+
+Start with: cat /mnt/data/START_HERE.txt
+
+═══════════════════════════════════════════════════════════════════════════

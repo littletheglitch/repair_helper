@@ -41,3 +41,25 @@ Engine/llama-cli
 .idea/
 .vscode/
 *.swp
+
+# ---- Phase 5 integration: dataset directory (NEVER package datasets) ----
+# The data/ tree is created on first run. The user places their EXISTING
+# datasets under data/datasets/raw/. Indexes and runtime caches are
+# generated. None of these contents should ever enter the ZIP/repo.
+data/datasets/raw/*
+!data/datasets/raw/README.txt
+data/indexes/*
+data/runtime/*
+# A populated repair database must never ship.
+Config/eda.sqlite3
+Config/eda.sqlite3-shm
+Config/eda.sqlite3-wal
+Config/app_state.json
+# Virtual environments / heavy generated deps
+venv/
+.venv/
+env/
+node_modules/
+.pytest_cache/
+.coverage
+htmlcov/

@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DEADBOARD — bring dead boards back</title>
+    <meta name="description" content="A board-level repair bench in your browser: multimeter, bench supply with boot current, oscilloscope, thermal camera and rework, on real open-hardware boards. Train like a technician, or crack repair challenges." />
+    <meta name="theme-color" content="#090c0a" />
+    <link rel="canonical" href="https://deadboard.org/" />
+    <link rel="alternate" hreflang="en" href="https://deadboard.org/" />
+    <link rel="alternate" hreflang="ru" href="https://deadboard.org/ru.html" />
+    <link rel="alternate" hreflang="x-default" href="https://deadboard.org/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DEADBOARD" />
+    <meta property="og:url" content="https://deadboard.org/" />
+    <meta property="og:title" content="DEADBOARD — bring dead boards back" />
+    <meta property="og:description" content="A board-level repair bench in your browser. Probe, scope, inject, reflow." />
+    <meta property="og:image" content="https://deadboard.org/home/bench-1400.jpg" />
+    <meta property="og:image:width" content="1400" />
+    <meta property="og:image:height" content="663" />
+    <meta property="og:image:alt" content="DEADBOARD browser PCB repair bench showing the MNT Reform 2 mainboard in 3D with oscilloscope and bench power supply" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="DEADBOARD — bring dead boards back" />
+    <meta name="twitter:description" content="A board-level repair bench in your browser. Probe, scope, inject, reflow." />
+    <meta name="twitter:image" content="https://deadboard.org/home/bench-1400.jpg" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "DEADBOARD",
+            "url": "https://deadboard.org/",
+            "inLanguage": ["en", "ru"]
+          },
+          {
+            "@type": "Organization",
+            "name": "DEADBOARD",
+            "url": "https://deadboard.org/",
+            "logo": "https://deadboard.org/icons/icon-512.png",
+            "sameAs": ["https://github.com/tholtman1-del/deadboard"]
+          },
+          {
+            "@type": "WebApplication",
+            "name": "DEADBOARD",
+            "alternateName": "DEADBOARD — board-level repair trainer",
+            "url": "https://deadboard.org/app.html",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web Browser",
+            "browserRequirements": "Requires WebGPU or WebGL2 in a recent browser",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "screenshot": "https://deadboard.org/home/bench-1400.jpg",
+            "description": "A SPICE-simulated board-level PCB repair bench in your browser: multimeter, bench power supply with boot current and voltage injection, oscilloscope, thermal camera, and soldering rework on real open-hardware boards."
+          }
+        ]
+      }
+    </script>
+    <script>
+      // a Russian visitor would see English flash before the translation loads: hold the page briefly
+      try {
+        var q = new URLSearchParams(location.search).get('lang'), s = localStorage.getItem('deadboard_lang');
+        var l = q || s || (navigator.languages || [navigator.language])[0] || 'en';
+        if (!/^en/i.test(l) && /^ru/i.test(l)) { document.documentElement.classList.add('i18n-wait'); setTimeout(function () { document.documentElement.classList.remove('i18n-wait'); }, 1500); }
+      } catch (e) {}
+    </script>
+    <style>.i18n-wait body { visibility: hidden; }</style>
+  </head>
+  <body>
+    <a class="skip" href="#main" data-t>Skip to content</a>
+
+    <header class="nav">
+      <a class="logo" href="./" aria-label="DEADBOARD home" data-t-attr="aria-label"><span data-mark></span><span class="wordmark">DEADBOARD</span></a>
+      <nav aria-label="Sections" data-t-attr="aria-label">
+        <a href="#path" data-t>Path</a>
+        <a href="#bench" data-t>Bench</a>
+        <a href="#faults" data-t>Faults</a>
+        <a href="#boards" data-t>Make your own</a>
+        <a href="./learn.html" data-t>Learn</a>
+        <a href="./modding.html" data-t>Mods</a>
+      </nav>
+      <div class="lang-toggle" role="group" aria-label="Language" data-t-attr="aria-label">
+        <button type="button" data-lang="en" lang="en" title="English">EN</button><button type="button" data-lang="ru" lang="ru" title="Русский">RU</button>
+      </div>
+      <a class="btn primary small" href="./app.html" data-cta="nav"><span class="long" data-t>Open the bench</span><span class="short" data-t>Bench</span></a>
+    </header>
+
+    <main id="main">
+      <!-- hero -->
+      <section class="hero">
+        <div class="hero-copy">
+          <h1 data-t>Bring dead boards back.</h1>
+          <p class="lede lede-short" data-t>Find the fault on a broken circuit board, then fix it. Your first repair takes two minutes.</p>
+          <p class="lede lede-long" data-t>
+            A repair bench in your browser. Start with a dead flashlight and a multimeter, finish with real
+            open-hardware laptop boards, a scope and a thermal camera. No experience needed.
+          </p>
+          <div class="cta">
+            <a class="btn primary" href="./app.html" data-cta="hero" data-t>Fix your first board <span aria-hidden="true">→</span></a>
+            <a class="btn ghost" href="./learn.html" data-cta="guide" data-t>Read the repair guide</a>
+          </div>
+          <p class="req"><span data-t>Free · no sign-up · runs in your browser · beginners welcome</span><span class="live-stats" data-live-stats hidden></span></p>
+        </div>
+
+        <!-- a tiny playable first repair, the same on every screen (src/home/main.ts) -->
+        <figure class="hero-teaser" data-teaser>
+          <svg viewBox="0 0 320 184" role="img" aria-labelledby="teaser-cap">
+            <rect x="4" y="4" width="312" height="176" rx="10" class="tz-pcb"/>
+            <path d="M70 58 V30 H150 M178 30 H206 M262 30 H290 V96 M290 140 V160 H70 V142" class="tz-trace"/>
+            <g class="tz-cell"><circle cx="70" cy="100" r="40"/><circle cx="70" cy="100" r="33" class="tz-cell-top"/><text x="70" y="104">BT1</text></g>
+            <g class="tz-btn" data-teaser-btn tabindex="0" role="button" aria-label="Push button SW1" data-t-attr="aria-label">
+              <circle cx="164" cy="30" r="24" class="tz-ring"/>
+              <rect x="148" y="14" width="32" height="32" rx="4" class="tz-btn-body"/>
+              <circle cx="164" cy="30" r="9" class="tz-btn-cap"/>
+              <text x="164" y="62">SW1</text>
+            </g>
+            <g class="tz-res"><rect x="206" y="22" width="56" height="16" rx="8"/><path d="M220 22 V38 M230 22 V38 M240 22 V38 M250 22 V38" class="tz-bands"/><text x="234" y="56">R1</text></g>
+            <g class="tz-led"><circle cx="290" cy="118" r="18" class="tz-led-body"/><text x="262" y="122">D1</text></g>
+            <text x="300" y="172" class="tz-amps" data-teaser-amps>— mA</text>
+          </svg>
+          <figcaption id="teaser-cap"><span data-teaser-cap data-t>Press the button. Does the LED light up?</span></figcaption>
+        </figure>
+
+      </section>
+
+      <!-- the path: lessons → training boards → real open hardware -->
+      <section id="path" class="section">
+        <h2 data-t>From a flashlight to a laptop mainboard.</h2>
+        <p class="section-lede" data-t>Every board is a real circuit with a real fault. You probe it, work out what's wrong, fix it, and the test bench proves the repair.</p>
+        <ol class="path">
+          <li>
+            <h3 data-t>Six lessons</h3>
+            <p data-t>A dead flashlight first, then a cold joint, a solder bridge, a backwards LED, Ohm's law and a voltage divider. Each one adds a tool.</p>
+          </li>
+          <li>
+            <h3 data-t>Training boards</h3>
+            <p data-t>Hand-made circuits with harder faults: a transistor switch, a short that hides, a rail that sags under load.</p>
+          </li>
+          <li>
+            <h3 data-t>Real open hardware</h3>
+            <p data-t>ESP32 development boards, the Rana Tadpole controllers, an Antmicro Jetson baseboard and the MNT Reform 2 laptop mainboard: 530 parts.</p>
+          </li>
+        </ol>
+      </section>
+
+      <!-- the bench -->
+      <section id="bench" class="section">
+        <h2 data-t>Instruments that behave like instruments.</h2>
+        <p class="section-lede" data-t>Every tool a technician reaches for, with the same quirks and the same limits.</p>
+        <div class="instruments">
+          <article class="inst">
+            <h3><span class="inst-ic" data-icon="meter"></span><span data-t>Multimeter</span></h3>
+            <p data-t>A 6000-count meter, not an ideal probe: 10&nbsp;MΩ input, contact resistance, diode test. Capacitance reads high in circuit. The 10&nbsp;A input only works in series.</p>
+          </article>
+          <article class="inst">
+            <h3><span class="inst-ic" data-icon="power"></span><span data-t>Bench supply</span></h3>
+            <p data-t>Boot current you can read: standby, sleep, running. Current limit, and voltage injection to make the culprit on a shorted rail heat up.</p>
+            <svg class="viz" viewBox="0 0 220 56" aria-hidden="true"><path d="M2 52 H40 V44 H80 V36 H120 V12 H218" class="viz-amber"/></svg>
+          </article>
+          <article class="inst">
+            <h3><span class="inst-ic" data-icon="scope"></span><span data-t>Oscilloscope</span></h3>
+            <p data-t>Roll through power-up ramps and boot loops. Catch a switch node, its ripple, or a clock that never started.</p>
+            <svg class="viz" viewBox="0 0 220 56" aria-hidden="true"><path d="M2 46 H22 V12 H52 V46 H82 V12 H112 V46 H142 V12 H172 V46 H202 V12 H218" class="viz-yellow"/></svg>
+          </article>
+          <article class="inst">
+            <h3><span class="inst-ic" data-icon="snow"></span><span data-t>Thermal camera</span></h3>
+            <p data-t>IR that reads like IR: bare solder looks cold. Freeze spray, isopropyl and the rosin method to pin the hot part.</p>
+            <svg class="viz" viewBox="0 0 220 56" aria-hidden="true"><defs><radialGradient id="hot"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ff8a3d"/><stop offset=".7" stop-color="#7a1fa2"/><stop offset="1" stop-color="#1b1446" stop-opacity="0"/></radialGradient></defs><rect x="2" y="4" width="216" height="48" rx="6" fill="#1b1446"/><circle cx="140" cy="28" r="34" fill="url(#hot)"/></svg>
+          </article>
+          <article class="inst">
+            <h3><span class="inst-ic" data-icon="iron"></span><span data-t>Rework</span></h3>
+            <p data-t>Iron, hot air, preheater. Flux matters, ground pads fight back, and pads lift if you cook them.</p>
+          </article>
+          <article class="inst">
+            <h3><span class="inst-ic" data-icon="target"></span><span data-t>Boardview</span></h3>
+            <p data-t>Both sides, 2D or a full 3D orbit. Click a part to see where its nets go. Search hundreds of parts in a keystroke.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- faults -->
+      <section id="faults" class="section split">
+        <div>
+          <h2 data-t>Boards fail the way real boards fail.</h2>
+          <p class="section-lede" data-t>
+            Not "part missing, find it". Faults come with realistic severity and realistic symptoms.
+            Some only show up when the board is warm, or when you press on it.
+          </p>
+        </div>
+        <ul class="tags" aria-label="Fault types" data-t-attr="aria-label">
+          <li data-t>dead-short MLCC</li><li data-t>leaky capacitor</li><li data-t>liquid residue</li><li data-t>corroded copper</li>
+          <li data-t>chip shorted inside</li><li data-t>dead regulator</li><li data-t>drifted resistor</li><li data-t>resistive cold joint</li>
+          <li data-t>opens when warm</li><li data-t>works only when pressed</li><li data-t>leaks when warm</li><li data-t>lifted pad</li>
+          <li data-t>cracked by thermal shock</li><li data-t>reversed part</li>
+        </ul>
+      </section>
+
+      <!-- make your own (authoring, import, mods) -->
+      <section id="boards" class="section split">
+        <div>
+          <h2 data-t>Make your own.</h2>
+          <p class="section-lede" data-t>
+            Import a boardview (.brd, .tvw) or a KiCad layout: DEADBOARD finds the power tree and
+            simulates the whole board with a SPICE engine. Plant faults, lock a flag that only a real
+            repair unlocks, and share it as a link. Or package your boards as a <a href="./modding.html">mod</a>.
+          </p>
+        </div>
+        <div class="honest">
+          <h3 data-t>Every number has a source.</h3>
+          <p data-t>
+            Values come from the board data, datasheets and design intent. Where none exist, the
+            estimate is labelled as an estimate, and synthesized waveforms say so on the scope.
+            Measured a real board? Feed the readings back and DEADBOARD calibrates its model
+            against your bench.
+          </p>
+        </div>
+      </section>
+
+      <!-- final CTA -->
+      <section class="final">
+        <h2 data-t>There's a dead board on the bench.</h2>
+        <a class="btn primary" href="./app.html" data-cta="final" data-t>Open the bench <span aria-hidden="true">→</span></a>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span class="logo small"><span data-mark></span><span class="wordmark">DEADBOARD</span></span>
+      <span class="muted"><span data-t>Board-level repair trainer</span> · <span data-year></span></span>
+      <a href="./app.html" data-cta="footer" data-t>Open the bench</a>
+      <a href="./learn.html" data-t>Repair guide</a>
+      <a href="./boardview.html" data-t>Boardview viewer</a>
+      <a href="./modding.html" data-t>Make a mod</a>
+      <a href="./app.html?feedback" data-t>Feedback</a>
+      <a href="./privacy.html" data-t>Privacy</a>
+    </footer>
+
+    <script type="module" src="./src/home/main.ts"></script>
+  </body>
+</html>

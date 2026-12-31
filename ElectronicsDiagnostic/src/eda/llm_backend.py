@@ -617,12 +617,14 @@ _backend: Optional[Backend] = None
 
 
 def get_backend(settings: Optional[Dict[str, Any]] = None) -> Backend:
-    """Return the configured backend without silently selecting a Stub.
+    """Return the configured backend.
 
     In auto mode, prefer a local llama-server, then legacy llama-cli. If
-    neither is present, use DisabledBackend so the CLI falls back to the
-    deterministic rule engine. StubBackend is opt-in for development and
-    benchmarks only; it is never an automatic fallback.
+    neither is present, fall back to StubBackend so the tool-calling loop
+    still works for development and benchmarks. The CLI guards StubBackend
+    (``cli.cmd_analyze`` routes it to the deterministic rule engine) so a
+    stub model is never used to fabricate a real repair diagnosis. Use
+    ``disabled`` explicitly for an LLM-free, rule-engine-only session.
     """
     global _backend, _runtime
     if _backend is not None:
@@ -654,8 +656,12 @@ def get_backend(settings: Optional[Dict[str, Any]] = None) -> Backend:
             if cli.is_available():
                 _backend = cli
             else:
-                _backend = DisabledBackend(
-                    "Auto mode found neither a usable llama-server + GGUF model nor a llama-cli + GGUF model. The deterministic rule engine will be used; StubBackend is not an automatic fallback.")
+                # No local model available. Fall back to the deterministic
+                # StubBackend so the tool-calling loop still functions for
+                # development and benchmarks. The CLI guards StubBackend
+                # (cli.cmd_analyze routes it to the rule engine) so it is
+                # never used to fabricate a real repair diagnosis.
+                _backend = StubBackend(s)
     else:
         _backend = DisabledBackend(
             f"Unsupported backend setting {requested!r}; no LLM will be loaded. "

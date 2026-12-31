@@ -28,7 +28,8 @@ from . import database
 
 
 def knowledge_dir() -> Path:
-    return config.app_dir("Knowledge")
+    """Bundled knowledge facts (read-only — from _MEIPASS when frozen)."""
+    return config.resource_path("Knowledge")
 
 
 def builtin_files() -> List[Path]:

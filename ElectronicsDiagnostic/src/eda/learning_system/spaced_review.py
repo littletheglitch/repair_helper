@@ -135,9 +135,17 @@ class SpacedReview:
         }
 
     # -- What is due ----------------------------------------------------
-    def due_now(self, now: Optional[str] = None) -> List[ReviewItem]:
-        rows = db.due_reviews(self.profile_id, now_iso=now)
-        # Collapse to the latest version per (skill, exercise).
+    @staticmethod
+    def _latest_items(profile_id: int) -> Dict[Tuple[str, Optional[int]], "ReviewItem"]:
+        """Collapse the versioned schedule to the LATEST row per
+        (skill, exercise). Collapsing must happen BEFORE any due-date
+        filtering: a graded item's superseded row (v1, long overdue)
+        would otherwise keep re-appearing as due forever even though a
+        newer version schedules it in the future (v1.1.6 fix).
+        """
+        rows = database.query_all(
+            "SELECT * FROM review_schedule WHERE profile_id=? ORDER BY id",
+            (profile_id,))
         latest: Dict[Tuple[str, Optional[int]], ReviewItem] = {}
         for r in rows:
             key = (r["skill_key"], r["exercise_id"])
@@ -150,29 +158,20 @@ class SpacedReview:
                 due_at=r["due_at"],
                 last_reviewed_at=r.get("last_reviewed_at") or "",
             )
-        return list(latest.values())
+        return latest
+
+    def due_now(self, now: Optional[str] = None) -> List[ReviewItem]:
+        now_iso = now or database.now_iso()
+        latest = self._latest_items(self.profile_id)
+        return [it for it in latest.values() if it.due_at <= now_iso]
 
     def upcoming(self, within_days: int = 7,
                  now: Optional[str] = None) -> List[ReviewItem]:
         now_iso = now or database.now_iso()
         horizon = _add_days(now_iso, within_days)
-        rows = database.query_all(
-            "SELECT * FROM review_schedule WHERE profile_id=? "
-            "AND due_at BETWEEN ? AND ? ORDER BY due_at",
-            (self.profile_id, now_iso, horizon))
-        latest: Dict[Tuple[str, Optional[int]], ReviewItem] = {}
-        for r in rows:
-            key = (r["skill_key"], r["exercise_id"])
-            latest[key] = ReviewItem(
-                skill_key=r["skill_key"],
-                exercise_id=r["exercise_id"],
-                interval_days=float(r["interval_days"]),
-                ease_factor=float(r["ease_factor"]),
-                repetitions=int(r["repetitions"]),
-                due_at=r["due_at"],
-                last_reviewed_at=r.get("last_reviewed_at") or "",
-            )
-        return list(latest.values())
+        latest = self._latest_items(self.profile_id)
+        return [it for it in sorted(latest.values(), key=lambda it: it.due_at)
+                if now_iso < it.due_at <= horizon]
 
 
 # ---------------------------------------------------------------------------
